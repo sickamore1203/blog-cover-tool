@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blog cover generator</title>
-<meta name="claude:search" content="A generator for Daylight blog covers at 1200 by 700. You pick a cover type, one of six layouts, a torn-paper colour and an illustration from a library of 32 engravings, drag the illustration into place, add a threat name for advisories, and download a PNG. It keeps a log of recent covers and flags repeated illustrations or colours.">
+<meta name="claude:search" content="A generator for Daylight blog covers at 1200 by 700. You pick a cover type, one of five layouts, a torn-paper colour and an illustration from a library of 32 engravings, drag the illustration into place, add a threat name for advisories, and download a PNG. It keeps a log of recent covers and flags repeated illustrations or colours.">
 <style>
 @font-face{font-family:"Onest";font-weight:600;src:url(assets/onest-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:"Overpass Mono";font-weight:400;src:url(assets/overpass-mono-latin-400-normal.woff2) format("woff2")}
@@ -105,7 +105,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div class="grp" id="titleGrp">
       <label for="title">Threat name</label>
       <textarea id="title" rows="2" spellcheck="false"></textarea>
-      <p class="hint">Shown only on the Daylight advisory layout. Press Enter to break the line.</p>
+      <p class="hint">Shown under the pill on Daylight advisory covers. Press Enter to break the line.</p>
     </div>
 
     <div class="grp">
@@ -188,7 +188,7 @@ const TYPES=[
   {id:'explainer',label:'Explainer',eyebrow:'Insights',hint:'Concepts, how-tos, best practices.'},
   {id:'comparison',label:'Comparison',eyebrow:'Comparison',hint:'“vs”, alternatives, best-of lists, how to choose.'},
   {id:'threat',label:'Threat research',eyebrow:'Threat research',hint:'Attacks, malware, vulnerabilities, threat actors, hunt findings.'},
-  {id:'advisory',label:'Daylight advisory',eyebrow:'Daylight advisory',hint:'Intelligence bulletins for the security community. Uses the advisory layout with a threat name.'},
+  {id:'advisory',label:'Daylight advisory',eyebrow:'Daylight advisory',hint:'Intelligence bulletins for the security community. Adds a threat name under the pill.'},
   {id:'news',label:'News',eyebrow:'News',hint:'News and milestones.'}
 ];
 const E='explainer',C='comparison',T='threat',A='advisory',N='news';
@@ -226,6 +226,8 @@ const ILLUS=[
   ['ice-map','Ice-cube with map','Spare / general explainer',[E]],
   ['mushroom','Mushroom','Spare / general explainer',[E]]
 ].map(([id,label,use,types])=>({id,label,use,types,src:`assets/illus/${id}.webp`,thumb:`assets/thumbs/i-${id}.webp`}));
+// Illustrations with lettering are never mirrored by a layout's default flip
+const NOFLIP=new Set(['radio-conch']);
 const TYPE_DEFAULT={explainer:'winged-books',comparison:'balance-scale',threat:'lantern',advisory:'radio-conch',news:'trumpet'};
 
 const CODE=`pipeline "DLK / SRC-00402" {
@@ -288,11 +290,7 @@ const LAYOUTS=[
    {t:'illus',x:400,y:0,s:800,flip:true},{t:'grain'},{t:'img',k:'winged-key',x:97,y:260,w:193,h:193,extra:1}]},
  {id:'L5',label:'Layout 5',color:'mustard',extra:'flying fish',layers:[
    {t:'paper'},{t:'eyebrow',x:97,y:90},{t:'grain'},{t:'code',x:310,y:263,w:299.431,h:585.132,fs:12.703,col:'#000'},
-   {t:'illus',x:400,y:15.1,s:800},{t:'img',k:'fish',x:97,y:263,w:281.059,h:183.625,flip:true,extra:1}]},
- {id:'ADV',label:'Advisory',color:'mustard',extra:'cloud + swords',advisory:true,layers:[
-   {t:'grain',adv:true},{t:'code',x:527.04,y:191.03,w:321.6,h:628.5,fs:13.645,col:'#0d0c0c'},{t:'paper'},
-   {t:'illus',x:455.3,y:-74.6,s:827.4,tuck:{x:543,y:46,w:585.073,h:475}},{t:'eyebrow',x:77,y:84},
-   {t:'img',k:'cloud-swords',x:17,y:284,w:457,h:457,extra:1},{t:'title',x:82,y:191,w:713.873,fs:90}]}
+   {t:'illus',x:400,y:15.1,s:800},{t:'img',k:'fish',x:97,y:263,w:281.059,h:183.625,flip:true,extra:1}]}
 ];
 const FONT={eyebrow:"'Onest',sans-serif",code:"'Overpass Mono',monospace",title:"'Apris','DM Serif Display',serif"};
 
@@ -302,6 +300,7 @@ const DEF={type:'explainer',layout:'L1',color:'mustard',customHex:'#5A6CFF',illu
 let st=structuredClone(DEF);
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s==='object')st={...st,...s};}catch(e){}
 for(const k of ['place','flip'])if(!st[k]||typeof st[k]!=='object')st[k]={};
+if(st.layout==='ADV')st.layout='L1';
 let LOG=[];try{LOG=JSON.parse(localStorage.getItem(LOGKEY)||'[]');if(!Array.isArray(LOG))LOG=[];}catch(e){LOG=[];}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const saveLog=()=>{try{localStorage.setItem(LOGKEY,JSON.stringify(LOG.slice(0,50)))}catch(e){}};
@@ -315,8 +314,8 @@ const UPLOADS=[];
 /* ================= Assets ================= */
 const load=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error(src));i.src=src;});
 const IMG={}, ILLIMG={};
-const base={'grain-std':'assets/grain-std.jpg','grain-adv':'assets/grain-adv.jpg'};
-['bubble-s','bubble-m','key-balloon','clouds','winged-key','fish','cloud-swords','grid-floor'].forEach(k=>base[k]=`assets/extras/${k}.webp`);
+const base={'grain-std':'assets/grain-std.jpg'};
+['bubble-s','bubble-m','key-balloon','clouds','winged-key','fish','grid-floor'].forEach(k=>base[k]=`assets/extras/${k}.webp`);
 LAYOUTS.forEach(l=>{base[l.id+'-mask']=`assets/layouts/${l.id}-mask.png`;base[l.id+'-detail']=`assets/layouts/${l.id}-detail.png`;});
 const illusImg=id=>{const u=UPLOADS.find(u=>u.id===id);if(u)return Promise.resolve(u.img);if(ILLIMG[id])return ILLIMG[id];const it=ILLUS.find(i=>i.id===id)||ILLUS[0];return ILLIMG[id]=load(it.src);};
 
@@ -331,7 +330,7 @@ const pkey=()=>st.layout+':'+st.illus;
 const placeOf=k=>{const p=st.place[k];return{dx:+(p&&p.dx)||0,dy:+(p&&p.dy)||0,s:+(p&&p.s)||1};};
 function illusBox(L){const ly=L.layers.find(x=>x.t==='illus');const p=placeOf(pkey());const u=UPLOADS.find(u=>u.id===st.illus);
   let s=ly.s*p.s, x=ly.x+(ly.s-s)/2+p.dx, y=ly.y+(ly.s-s)/2+p.dy;
-  return{x,y,w:s,h:s,fit:u?u.fit:null,flip:!!ly.flip!==!!st.flip[pkey()],layer:ly};}
+  const keep=NOFLIP.has(st.illus);return{x,y,w:s,h:s,fit:u?u.fit:null,flip:(!!ly.flip&&!keep)!==!!st.flip[pkey()],layer:ly};}
 function drawIllus(ctx,img,b){ctx.save();ctx.translate(b.x+(b.flip?b.w:0),b.y);if(b.flip)ctx.scale(-1,1);
   if(b.fit){const f=b.fit;ctx.drawImage(img,f.x*b.w,f.y*b.h,f.w*b.w,f.h*b.h);}else ctx.drawImage(img,0,0,b.w,b.h);ctx.restore();}
 let tmp=null;
@@ -340,8 +339,14 @@ function render(out,S,illImg){
   if(!tmp||tmp.width!==W*S){tmp=mk(W*S,H*S);}
   const reset=()=>{ctx.setTransform(S,0,0,S,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ls(ctx,0);ctx.filter='none';};
   reset();ctx.fillStyle=BG;ctx.fillRect(0,0,W,H);
-  for(const ly of L.layers){
-    if(ly.extra&&!st.extra)continue;
+  // Daylight advisory: pill top-left, threat name under it, left-column extras pushed below the name
+  const adv=st.type==='advisory', tg=adv?titleGeom(ctx):null;
+  const exTop=Math.min(...L.layers.filter(l=>l.extra).map(l=>l.y));
+  const exDy=tg?Math.max(0,tg.bottom+28-exTop):0;
+  reset();
+  for(const ly0 of L.layers){
+    if(ly0.extra&&!st.extra)continue;
+    const ly=ly0.t==='eyebrow'&&adv?{...ly0,x:97,y:90}:ly0.extra&&exDy?{...ly0,y:ly0.y+exDy}:ly0;
     reset();
     if(ly.t==='paper'){
       const t=tmp.getContext('2d');t.setTransform(1,0,0,1,0,0);t.globalCompositeOperation='source-over';t.clearRect(0,0,tmp.width,tmp.height);
@@ -350,7 +355,7 @@ function render(out,S,illImg){
       ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(tmp,0,0);
       reset();ctx.globalCompositeOperation='multiply';ctx.drawImage(IMG[L.id+'-detail'],0,0,W,H);
     }else if(ly.t==='grain'){
-      ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.5;ctx.drawImage(IMG[ly.adv?'grain-adv':'grain-std'],0,0,W,H);
+      ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.5;ctx.drawImage(IMG['grain-std'],0,0,W,H);
     }else if(ly.t==='img'){
       const im=IMG[ly.k];ctx.save();ctx.translate(ly.x+(ly.flip?ly.w:0),ly.y);if(ly.flip)ctx.scale(-1,1);ctx.drawImage(im,0,0,ly.w,ly.h);ctx.restore();
     }else if(ly.t==='plus'){
@@ -382,19 +387,23 @@ function render(out,S,illImg){
       rr(ctx,ly.x,ly.y,ew,eh,eh/2);ctx.fillStyle=VELLUM;ctx.fill();
       rr(ctx,ly.x+.9645,ly.y+.9645,ew-1.929,eh-1.929,(eh-1.929)/2);ctx.lineWidth=1.929;ctx.strokeStyle=CORAL_DEEP;ctx.stroke();
       ctx.fillStyle=CORAL_DEEP;ctx.fillText(et,ly.x+1.929+23.143,cssBaseline(ctx,ly.y+1.929+9.643,30.857,et));
-    }else if(ly.t==='title'){
-      const txt=(st.title||'').trim();if(!txt)continue;
-      let fs=ly.fs,lines;
-      const setT=s=>{ctx.font=`400 ${s}px ${FONT.title}`;ls(ctx,-0.01*s);};
-      const wrap=()=>{const out=[];for(const para of txt.split(/\n/)){let cur='';for(const w of para.split(/\s+/).filter(Boolean)){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width>ly.w&&cur){out.push(cur);cur=w;}else cur=t;}if(cur)out.push(cur);}return out;};
-      setT(fs);lines=wrap();
-      while((lines.length>3||lines.some(l=>ctx.measureText(l).width>ly.w))&&fs>44){fs-=2;setT(fs);lines=wrap();}
-      const cap=ctx.measureText('H').actualBoundingBoxAscent||fs*.66;
-      ctx.fillStyle='#fff';ctx.textBaseline='alphabetic';
-      lines.forEach((l,i)=>ctx.fillText(l,ly.x,ly.y+cap+i*fs*.92));
     }
   }
+  if(tg&&tg.lines.length){reset();ctx.font=`400 ${tg.fs}px ${FONT.title}`;ls(ctx,-0.01*tg.fs);ctx.fillStyle='#fff';ctx.textBaseline='alphabetic';
+    tg.lines.forEach((l,i)=>ctx.fillText(l,tg.x,tg.y+tg.cap+i*tg.fs*.92));}
   reset();
+}
+// Threat name (Apris 90 / 0.92, −1% tracking) — sits 107px below the pill top, as in the Figma advisory cover
+function titleGeom(ctx){
+  const txt=(st.title||'').trim(), x=102, y=197;
+  let maxW=714;try{const vb=visBox();if(vb.y<y+260)maxW=Math.max(380,Math.min(714,vb.x-24-x));}catch(e){}
+  let fs=90,lines=[];
+  const setT=s=>{ctx.font=`400 ${s}px ${FONT.title}`;ls(ctx,-0.01*s);};
+  const wrap=()=>{const out=[];for(const para of txt.split(/\n/)){let cur='';for(const w of para.split(/\s+/).filter(Boolean)){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width>maxW&&cur){out.push(cur);cur=w;}else cur=t;}if(cur)out.push(cur);}return out;};
+  if(txt){setT(fs);lines=wrap();while((lines.length>3||lines.some(l=>ctx.measureText(l).width>maxW))&&fs>52){fs-=2;setT(fs);lines=wrap();}}
+  const cap=txt?(ctx.measureText('H').actualBoundingBoxAscent||fs*.66):0;
+  const bottom=lines.length?y+cap+(lines.length-1)*fs*.92+fs*.18:144;
+  ls(ctx,0);return{x,y,fs,cap,lines,bottom};
 }
 
 /* ================= UI ================= */
@@ -423,11 +432,9 @@ const commit=()=>{save();draw();checkWarn();};
 
 // cover types
 $('types').innerHTML=TYPES.map(t=>`<button type="button" class="chip" data-id="${t.id}">${esc(t.label)}</button>`).join('');
-function syncType(){document.querySelectorAll('#types .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===st.type));const t=TYPES.find(t=>t.id===st.type);$('typeHint').textContent=t?t.hint:'';$('titleGrp').style.display=layoutOf().advisory?'':'none';}
+function syncType(){document.querySelectorAll('#types .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===st.type));const t=TYPES.find(t=>t.id===st.type);$('typeHint').textContent=t?t.hint:'';$('titleGrp').style.display=st.type==='advisory'?'':'none';}
 $('types').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const prev=st.type;st.type=b.dataset.id;const t=TYPES.find(t=>t.id===st.type);
   if(!st.eyebrowEdited){st.eyebrow=t.eyebrow;$('eyebrow').value=st.eyebrow;}
-  if(st.type==='advisory'&&prev!=='advisory')setLayout('ADV',false);
-  else if(st.type!=='advisory'&&st.layout==='ADV')setLayout('L1',false);
   const it=ILLUS.find(i=>i.id===st.illus);if(prev!==st.type&&it&&!it.types.includes(st.type))pickIllus(TYPE_DEFAULT[st.type]);
   syncType();renderIlls();commit();});
 
