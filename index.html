@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blog cover generator</title>
-<meta name="claude:search" content="A generator for Daylight blog covers at 1200 by 700. You pick a cover type, one of five layouts, a torn-paper colour and an illustration from a library of 32 engravings, drag the illustration into place, add a threat name for advisories, and download a PNG. It keeps a log of recent covers and flags repeated illustrations or colours.">
+<meta name="claude:search" content="A generator for Daylight blog covers at 1200 by 700. You pick a cover type, one of five layouts, a torn-paper colour and an illustration from a library of 32 engravings, drag the illustration into place and add a threat name for advisories. Designs you like are saved to a strip under the preview and exported one at a time or all together as a ZIP. It keeps a log of recent covers and flags repeated illustrations or colours.">
 <style>
 @font-face{font-family:"Onest";font-weight:600;src:url(assets/onest-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:"Overpass Mono";font-weight:400;src:url(assets/overpass-mono-latin-400-normal.woff2) format("woff2")}
@@ -67,15 +67,6 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--coral);outline-
 .pri{background:var(--coral);color:#fff;width:100%}
 .pri:disabled{opacity:.45;cursor:default}
 .sec{background:none;border:1.5px solid var(--line);width:100%}
-.designs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.designs:empty{display:none}
-.dc{position:relative;border:2px solid var(--line);border-radius:10px;padding:4px;background:none;cursor:pointer;display:flex;flex-direction:column;gap:4px;text-align:left}
-.dc img{width:100%;aspect-ratio:12/7;object-fit:cover;border-radius:6px;display:block}
-.dc .cap{font-size:11.5px;line-height:1.25;color:var(--mute);padding:0 2px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dc.on{border-color:var(--coral)}
-.dc .ck{position:absolute;top:8px;left:8px;width:22px;height:22px;accent-color:var(--coral);cursor:pointer}
-.dc .rm{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(255,254,248,.92);color:#1c1a1b;font-size:14px;line-height:1;cursor:pointer}
-.dc .badge{position:absolute;bottom:26px;left:8px;background:var(--coral);color:#fff;font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 7px}
 .msg{font-size:13px;color:var(--deep);min-height:1.2em;margin:0}
 .warn{font-size:13px;color:var(--warn);margin:0}
 details{border-top:1px solid var(--line);padding-top:12px}
@@ -84,16 +75,41 @@ summary{cursor:pointer;font-weight:600;font-size:13.5px}
 .log li{display:flex;gap:8px;align-items:center}
 .log i{width:14px;height:14px;border-radius:4px;flex:none}
 .log span{color:var(--mute)}
-.stage{display:flex;align-items:flex-start;justify-content:center;padding:28px;position:sticky;top:0;height:100vh}
-.wrap{position:relative;width:min(100%,calc((100vh - 90px) * 12 / 7))}
+.stage{position:sticky;top:0;height:100vh;overflow-y:auto;padding:24px 28px}
+.col{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.wrap{position:relative;width:min(100%,max(480px,calc((100vh - 400px) * 12 / 7)));margin:0 auto}
 .wrap canvas{width:100%;aspect-ratio:12/7;height:auto;display:block;border-radius:8px;box-shadow:0 18px 50px rgba(0,0,0,.18);background:var(--coral);touch-action:none}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px}
+.bar input{flex:1 1 220px;width:auto;padding:10px 12px;font-size:15px}
+.bar .btn{width:auto;flex:none}
+.editchip{display:inline-flex;align-items:center;gap:6px;background:var(--coral);color:#fff;border-radius:999px;padding:6px 6px 6px 12px;font-size:13px;font-weight:600}
+.editchip[hidden]{display:none}
+.editchip button{border:0;background:rgba(255,255,255,.25);color:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer}
+.tray{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px 12px}
+.trayhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.trayhead b{font-size:15px}
+.trayhead #dCount{color:var(--mute);font-size:13px}
+.trayhead .sp{flex:1}
+.trayhead .btn{width:auto;min-height:38px;padding:8px 14px}
+.strip{display:flex;gap:10px;overflow-x:auto;padding:10px 2px 4px;scroll-snap-type:x proximity}
+.strip:empty{display:none}
+.empty{margin:8px 0 2px;color:var(--mute);font-size:13.5px}
+.dc{position:relative;flex:none;width:200px;border:2px solid var(--line);border-radius:10px;padding:4px;background:none;cursor:pointer;display:flex;flex-direction:column;gap:4px;text-align:left;scroll-snap-align:start}
+.dc img{width:100%;aspect-ratio:12/7;object-fit:cover;border-radius:6px;display:block}
+.dc .cap{font-size:11.5px;line-height:1.25;color:var(--mute);padding:0 2px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc .num{position:absolute;top:8px;left:8px;background:rgba(28,26,27,.75);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px}
+.dc.on{border-color:var(--coral)}
+.dc .acts{position:absolute;top:6px;right:6px;display:flex;gap:4px}
+.dc .acts button{width:28px;height:28px;border-radius:50%;border:0;background:rgba(255,254,248,.94);color:#1c1a1b;font-size:14px;line-height:1;cursor:pointer}
+.adj summary{font-size:13px;font-weight:600;color:var(--mute);padding:4px 0}
+.adj[open] summary{margin-bottom:8px}
 .drop{position:absolute;inset:0;border:3px dashed #fff;border-radius:8px;background:rgba(28,26,27,.45);color:#fff;font-weight:600;display:none;align-items:center;justify-content:center;font-size:18px;pointer-events:none}
 .drop.on{display:flex}
 .tip{font-size:12.5px;color:var(--mute);text-align:center;margin:10px 0 0}
 dialog{border:0;border-radius:14px;padding:18px;max-width:min(92vw,720px);background:var(--panel);color:var(--ink)}
 dialog img{width:100%;display:block;border-radius:6px}
 dialog::backdrop{background:rgba(0,0,0,.5)}
-@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.stage{order:-1;padding:16px;position:static;height:auto}.wrap{width:100%}.side{border-right:0;border-top:1px solid var(--line)}}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.stage{order:-1;padding:12px;position:static;height:auto;overflow:visible}.wrap{width:100%}.side{border-right:0;border-top:1px solid var(--line)}}
 </style>
 <div class="app">
   <aside class="side">
@@ -103,45 +119,38 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     </div>
 
     <div class="grp">
-      <span class="lbl">Cover type</span>
+      <span class="lbl">1 · Cover type</span>
       <div class="types" id="types"></div>
       <p class="hint" id="typeHint"></p>
     </div>
 
     <div class="grp">
-      <span class="lbl">Layout</span>
+      <span class="lbl">2 · Layout</span>
       <div class="layouts" id="layouts"></div>
     </div>
 
-    <div class="grp" id="titleGrp">
-      <label for="title">Threat name</label>
-      <textarea id="title" rows="2" spellcheck="false"></textarea>
-      <p class="hint">Shown under the pill on Daylight advisory covers. Press Enter to break the line.</p>
-    </div>
-
     <div class="grp">
-      <span class="lbl">Illustration</span>
+      <span class="lbl">3 · Illustration</span>
       <div class="illtabs"><button class="chip" id="tabSug" type="button" aria-pressed="true">Suggested</button><button class="chip" id="tabAll" type="button" aria-pressed="false">All 32</button></div>
       <div class="ills" id="ills"></div>
       <input type="file" id="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" hidden>
       <p class="illinfo" id="illInfo"></p>
+      <details class="adj" id="adj">
+        <summary>Position, size and flip</summary>
+        <div class="place">
+          <span>Size</span><input type="range" id="pS" min="30" max="200" step="1"><output id="oS"></output>
+          <span>X</span><input type="range" id="pX" min="-700" max="700" step="1"><output id="oX"></output>
+          <span>Y</span><input type="range" id="pY" min="-500" max="500" step="1"><output id="oY"></output>
+        </div>
+        <div class="row">
+          <label class="chk"><input type="checkbox" id="flip"> Flip horizontally</label>
+          <button class="ghost" id="resetPlace" type="button">Reset</button>
+        </div>
+      </details>
     </div>
 
     <div class="grp">
-      <span class="lbl">Position and size</span>
-      <div class="place">
-        <span>Size</span><input type="range" id="pS" min="30" max="200" step="1"><output id="oS"></output>
-        <span>X</span><input type="range" id="pX" min="-700" max="700" step="1"><output id="oX"></output>
-        <span>Y</span><input type="range" id="pY" min="-500" max="500" step="1"><output id="oY"></output>
-      </div>
-      <div class="row">
-        <label class="chk"><input type="checkbox" id="flip"> Flip horizontally</label>
-        <button class="ghost" id="resetPlace" type="button">Reset position</button>
-      </div>
-    </div>
-
-    <div class="grp">
-      <span class="lbl">Paper colour</span>
+      <span class="lbl">4 · Paper colour</span>
       <div class="swatches" id="swatches"></div>
       <div class="custom-row" id="customRow">
         <input type="color" id="cPick" aria-label="Pick a custom colour">
@@ -150,34 +159,15 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     </div>
 
     <div class="grp">
+      <span class="lbl">5 · Text</span>
+      <div class="grp" id="titleGrp">
+        <label for="title">Threat name</label>
+        <textarea id="title" rows="2" spellcheck="false"></textarea>
+        <p class="hint">Shown under the pill on Daylight advisory covers. Press Enter to break the line.</p>
+      </div>
       <label for="eyebrow">Pill label</label>
       <input type="text" id="eyebrow" maxlength="40" autocomplete="off" spellcheck="false">
       <label class="chk"><input type="checkbox" id="extra" checked> Show the layout’s small extra (bubbles, key, cloud, fish…)</label>
-    </div>
-
-    <div class="grp">
-      <label for="post">Post title <span style="font-weight:400">(for your log, not shown on the cover)</span></label>
-      <input type="text" id="post" autocomplete="off">
-      <p class="warn" id="warn" role="status"></p>
-      <button class="btn sec" id="dl" type="button">Download this cover (PNG)</button>
-      <p class="msg" id="msg" role="status"></p>
-    </div>
-
-    <div class="grp" id="designsGrp">
-      <span class="lbl">Designs <span id="dCount" style="font-weight:400"></span></span>
-      <div class="row">
-        <button class="ghost" id="dAdd" type="button">+ Add this design</button>
-        <button class="ghost" id="dColors" type="button">+ In all 4 colours</button>
-        <button class="ghost" id="dLayouts" type="button">+ In all 5 layouts</button>
-      </div>
-      <p class="hint" id="dEditing"></p>
-      <div class="designs" id="designs"></div>
-      <div class="row" id="dTools">
-        <button class="ghost" id="dAll" type="button">Select all</button>
-        <button class="ghost" id="dDel" type="button">Remove selected</button>
-      </div>
-      <button class="btn pri" id="dExport" type="button">Export selected</button>
-      <p class="hint">Click a design to open it in the editor. While it’s open, your changes save back to it. Several designs export as one ZIP of PNGs.</p>
     </div>
 
     <div class="grp">
@@ -190,10 +180,35 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   </aside>
 
   <main class="stage">
-    <div class="wrap">
-      <canvas id="cv" width="1200" height="700" aria-label="Preview of the blog cover"></canvas>
-      <div class="drop" id="drop">Drop image to upload</div>
+    <div class="col">
+      <div class="wrap">
+        <canvas id="cv" width="1200" height="700" aria-label="Preview of the blog cover"></canvas>
+        <div class="drop" id="drop">Drop image to upload</div>
+      </div>
       <p class="tip">Drag the illustration to move it · drag a corner or scroll over it to resize</p>
+
+      <div class="bar">
+        <span class="editchip" id="editChip" hidden>Editing design <b id="editNum"></b> <button type="button" id="editCancel" aria-label="Stop editing">×</button></span>
+        <input type="text" id="post" autocomplete="off" placeholder="Post title (used for the file name and log)">
+        <button class="btn sec" id="saveNew" type="button" hidden>Save as new</button>
+        <button class="btn sec" id="saveBtn" type="button">Save design</button>
+        <button class="btn pri" id="saveExp" type="button">Save &amp; export PNG</button>
+      </div>
+      <p class="warn" id="warn" role="status"></p>
+      <p class="msg" id="msg" role="status"></p>
+
+      <section class="tray" aria-label="Saved designs">
+        <div class="trayhead">
+          <b>Saved designs</b><span id="dCount"></span>
+          <span class="sp"></span>
+          <button class="ghost" id="dColors" type="button" title="Save the current design in all 4 paper colours">+ All 4 colours</button>
+          <button class="ghost" id="dLayouts" type="button" title="Save the current design in all 5 layouts">+ All 5 layouts</button>
+          <button class="ghost" id="dClear" type="button">Clear all</button>
+          <button class="btn pri" id="dExport" type="button">Export all</button>
+        </div>
+        <div class="strip" id="designs"></div>
+        <p class="empty" id="dEmpty">When the client likes a design, save it here. Keep making others, then export them all at once.</p>
+      </section>
     </div>
   </main>
 </div>
@@ -459,7 +474,7 @@ function drawFrame(S){const ctx=cv.getContext('2d'),k=cssK(),b=visBox(),strong=!
   ctx.lineWidth=1.5*k;ctx.strokeStyle='#fff';ctx.setLineDash(strong?[]:[6*k,4*k]);ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.setLineDash([]);
   if(strong){const h=9*k;for(const [x,y] of corners(b)){ctx.fillStyle='#fff';ctx.fillRect(x-h/2,y-h/2,h,h);ctx.lineWidth=1.5*k;ctx.strokeStyle='#1d1a1b';ctx.strokeRect(x-h/2,y-h/2,h,h);}}}
 const draw=()=>{if(!ready)return;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const S=fast?1:pvS;if(cv.width!==W*S){cv.width=W*S;cv.height=H*S;}render(cv,S,curImg);if(ui.over||ui.focus||drag)drawFrame(S);});};
-const commit=()=>{save();draw();checkWarn();syncActive();};
+const commit=()=>{save();draw();checkWarn();};
 
 // cover types
 $('types').innerHTML=TYPES.map(t=>`<button type="button" class="chip" data-id="${t.id}">${esc(t.label)}</button>`).join('');
@@ -547,7 +562,7 @@ wrapEl.addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove
 // text fields
 const eyIn=$('eyebrow');eyIn.addEventListener('input',()=>{st.eyebrow=eyIn.value;st.eyebrowEdited=true;commit();});
 $('title').addEventListener('input',()=>{st.title=$('title').value;commit();});
-$('post').addEventListener('input',()=>{st.post=$('post').value;save();syncActive();});
+$('post').addEventListener('input',()=>{st.post=$('post').value;save();});
 $('extra').addEventListener('change',()=>{st.extra=$('extra').checked;commit();});
 
 /* ================= Guide checks + log ================= */
@@ -563,75 +578,87 @@ function renderLog(){
     return `<li><i style="background:${esc(c)}"></i>${esc(it?it.label:'Upload')}<span>· ${esc(l.post||'untitled')} · ${esc(new Date(l.t).toLocaleDateString())}</span></li>`;}).join(''):'<li><span>No covers yet.</span></li>';
 }
 
-/* ================= Export ================= */
+/* ================= Saving & exporting ================= */
 let dlApi;const slug=s=>(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
 let lastBlob=null;
 function showSave(blob){lastBlob=blob;$('saveImg').src=URL.createObjectURL(blob);try{$('saveDlg').showModal()}catch(e){$('saveDlg').setAttribute('open','')}}
 $('closeDlg').addEventListener('click',()=>$('saveDlg').close());
 $('copyImg').addEventListener('click',async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':lastBlob})]);$('copyImg').textContent='Copied';}catch(e){$('copyImg').textContent='Copy not allowed here';}});
-$('dl').addEventListener('click',async()=>{
-  if(!ready||!curImg)return;
-  const c=mk(W,H);render(c,1,curImg);
-  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
-  const fn=`blog-cover-${slug(st.post)||st.illus}-${st.color==='custom'?st.customHex.slice(1).toLowerCase():st.color}.png`;
-  const logIt=()=>{LOG.unshift({t:Date.now(),illus:st.illus,color:st.color,hex:paperHex(),layout:st.layout,extra:st.extra?layoutOf().extra:'',post:st.post||'',type:st.type});saveLog();renderLog();renderIlls();syncColor();$('warn').textContent='Logged in Recent covers.';};
-  if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg('Downloaded '+fn);logIt();return;}
+async function saveFile(fn,blob,isImg){
+  if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return 'saved';}
   if(dlApi===undefined){try{dlApi=await window.claude.use('downloads')}catch(e){dlApi=null}}
-  if(dlApi){try{await dlApi.save({filename:fn,data:blob});msg('Saved '+fn);logIt();}catch(e){if(e&&e.code==='declined')msg('Download cancelled.');else{showSave(blob);logIt();}}return;}
-  showSave(blob);logIt();
-});
-
-/* ================= Designs (batch) ================= */
+  if(dlApi){try{await dlApi.save({filename:fn,data:blob});return 'saved';}catch(e){if(e&&e.code==='declined')return 'declined';}}
+  if(isImg){showSave(blob);return 'shown';}
+  return 'failed';
+}
 const DKEY='blog-cover-designs-v1';
 const SNAPK=['type','layout','color','customHex','illus','eyebrow','eyebrowEdited','title','post','extra'];
 let DESIGNS=[];try{DESIGNS=JSON.parse(localStorage.getItem(DKEY)||'[]');if(!Array.isArray(DESIGNS))DESIGNS=[];}catch(e){DESIGNS=[];}
 let activeD=null;
-const saveD=()=>{try{localStorage.setItem(DKEY,JSON.stringify(DESIGNS.slice(0,80)))}catch(e){msg('Browser storage is full: remove a few designs.');}};
+const saveD=()=>{try{localStorage.setItem(DKEY,JSON.stringify(DESIGNS.slice(0,80)))}catch(e){msg('Browser storage is full: export and clear some designs.');}};
 function snap(over={}){const o={};SNAPK.forEach(k=>o[k]=st[k]);Object.assign(o,over);const k=o.layout+':'+o.illus;
   o.place=st.place[k]?{[k]:st.place[k]}:{};o.flip=st.flip[k]!=null?{[k]:st.flip[k]}:{};return o;}
-// Render a saved design synchronously with its own state (image loaded first, so the live preview never sees the swap)
+// Render a saved design with its own state (image loaded first, so the live preview never sees the swap)
 async function renderDesign(s,S){const im=await illusImg(s.illus);if(!TRIM[s.illus])TRIM[s.illus]=alphaBox(im);
   const saved=st;st={...saved,...s,place:{...saved.place,...s.place},flip:{...saved.flip,...s.flip}};
   const c=mk(Math.round(W*S),Math.round(H*S));try{render(c,S,im);}finally{st=saved;tmp=null;}return c;}
 async function thumbOf(s){return (await renderDesign(s,0.2)).toDataURL('image/jpeg',.72);}
-const dLabel=d=>{const it=ILLUS.find(i=>i.id===d.illus),c=COLORS.find(c=>c.id===d.color),L=LAYOUTS.find(l=>l.id===d.layout);
-  return `${L?L.label:''} · ${c?c.label:d.customHex} · ${it?it.label:'Upload'}${d.type==='advisory'&&d.title?' · '+d.title.replace(/\n/g,' '):''}`;};
+const colorName=d=>d.color==='custom'?d.customHex:(COLORS.find(c=>c.id===d.color)||{}).label||d.color;
+const dLabel=d=>{const it=ILLUS.find(i=>i.id===d.illus),L=LAYOUTS.find(l=>l.id===d.layout);
+  return [d.post,L&&L.label,colorName(d),it?it.label:'Upload',d.type==='advisory'&&d.title?d.title.replace(/\n/g,' '):''].filter(Boolean).join(' · ');};
+const fileOf=(d,n)=>`${String(n).padStart(2,'0')}-${slug(d.post)||d.illus}-${d.layout.toLowerCase()}-${d.color==='custom'?d.customHex.slice(1).toLowerCase():slug(d.color)}.png`;
+function logDesign(d){LOG.unshift({t:Date.now(),illus:d.illus,color:d.color,hex:d.color==='custom'?d.customHex:'',layout:d.layout,extra:d.extra!==false?(LAYOUTS.find(l=>l.id===d.layout)||{}).extra:'',post:d.post||'',type:d.type});}
+function afterLog(){saveLog();renderLog();renderIlls();syncColor();}
+
+function syncBar(){
+  const i=DESIGNS.findIndex(d=>d.id===activeD);if(i<0)activeD=null;
+  $('editChip').hidden=!activeD;$('editNum').textContent=i+1;$('saveNew').hidden=!activeD;
+  $('saveBtn').textContent=activeD?'Update design':'Save design';
+  $('saveExp').textContent=activeD?'Update & export PNG':'Save & export PNG';
+}
 function renderDesigns(){
-  $('designs').innerHTML=DESIGNS.map((d,i)=>`<div class="dc${d.id===activeD?' on':''}" data-id="${esc(d.id)}" role="button" tabindex="0" title="${esc(dLabel(d))}"><img src="${esc(d.thumb||'')}" alt=""><span class="cap">${i+1}. ${esc(dLabel(d))}</span><input class="ck" type="checkbox" ${d.sel?'checked':''} aria-label="Select design ${i+1}"><button class="rm" type="button" aria-label="Remove design ${i+1}">×</button>${d.id===activeD?'<b class="badge">Editing</b>':''}</div>`).join('');
-  const n=DESIGNS.filter(d=>d.sel).length;
-  $('dCount').textContent=DESIGNS.length?`· ${DESIGNS.length} saved, ${n} selected`:'';
-  $('dExport').textContent=n>1?`Export ${n} selected (ZIP)`:n===1?'Export 1 selected (PNG)':'Export selected';
-  $('dExport').disabled=!n;$('dTools').style.display=DESIGNS.length?'':'none';
-  $('dAll').textContent=DESIGNS.length&&DESIGNS.every(d=>d.sel)?'Select none':'Select all';
-  const a=DESIGNS.findIndex(d=>d.id===activeD);
-  $('dEditing').innerHTML=a>=0?`Editing design ${a+1}. Changes save to it. <button class="ghost" id="dStop" type="button" style="margin-left:6px">Stop editing</button>`:'';
+  $('designs').innerHTML=DESIGNS.map((d,i)=>`<div class="dc${d.id===activeD?' on':''}" data-id="${esc(d.id)}" role="button" tabindex="0" title="${esc(dLabel(d))} — click to edit"><img src="${esc(d.thumb||'')}" alt=""><span class="num">${i+1}</span><span class="cap">${esc(dLabel(d))}</span><span class="acts"><button type="button" data-act="dl" aria-label="Export design ${i+1}" title="Export this one">↓</button><button type="button" data-act="rm" aria-label="Remove design ${i+1}" title="Remove">×</button></span></div>`).join('');
+  $('dEmpty').hidden=!!DESIGNS.length;
+  $('dCount').textContent=DESIGNS.length?` · ${DESIGNS.length}`:'';
+  $('dExport').textContent=DESIGNS.length>1?`Export all ${DESIGNS.length} (ZIP)`:DESIGNS.length?'Export (PNG)':'Export all';
+  $('dExport').disabled=!DESIGNS.length;$('dClear').hidden=!DESIGNS.length;
+  syncBar();
 }
-async function addDesigns(list){
-  for(const s of list){const d={...s,id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sel:true};d.thumb=await thumbOf(d);DESIGNS.push(d);}
-  saveD();renderDesigns();msg(`${list.length} design${list.length>1?'s':''} added.`);
+const newId=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+async function storeCurrent(asNew){ // add the current design, or update the one being edited; returns the design
+  let d;const i=DESIGNS.findIndex(x=>x.id===activeD);
+  if(i>=0&&!asNew){d={...DESIGNS[i],...snap()};d.thumb=await thumbOf(d);DESIGNS[i]=d;}
+  else{d={...snap(),id:newId()};d.thumb=await thumbOf(d);DESIGNS.push(d);}
+  activeD=null;saveD();renderDesigns();
+  const el=$('designs').querySelector(`[data-id="${d.id}"]`);if(el)el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+  return{d,n:DESIGNS.indexOf(d)+1,updated:i>=0&&!asNew};
 }
-$('dAdd').addEventListener('click',()=>{if(ready)addDesigns([snap()]);});
-$('dColors').addEventListener('click',()=>{if(ready)addDesigns(COLORS.map(c=>snap({color:c.id})));});
-$('dLayouts').addEventListener('click',()=>{if(ready)addDesigns(LAYOUTS.map(l=>snap({layout:l.id})));});
-$('designs').addEventListener('click',async e=>{
-  const card=e.target.closest('.dc');if(!card)return;const d=DESIGNS.find(x=>x.id===card.dataset.id);if(!d)return;
-  if(e.target.classList.contains('ck')){d.sel=e.target.checked;saveD();renderDesigns();return;}
-  if(e.target.classList.contains('rm')){DESIGNS=DESIGNS.filter(x=>x!==d);if(activeD===d.id)activeD=null;saveD();renderDesigns();return;}
-  openDesign(d);});
-$('designs').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('dc')){e.preventDefault();const d=DESIGNS.find(x=>x.id===e.target.dataset.id);if(d)openDesign(d);}});
-$('designsGrp').addEventListener('click',e=>{if(e.target.id==='dStop'){activeD=null;renderDesigns();}});
+async function exportOne(d,n){const c=await renderDesign(d,1);const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  const r=await saveFile('blog-cover-'+fileOf(d,n).slice(3),blob,true);if(r==='saved'||r==='shown'){logDesign(d);afterLog();}return r;}
+$('saveBtn').addEventListener('click',async()=>{if(!ready)return;const r=await storeCurrent(false);msg(r.updated?`Design ${r.n} updated.`:`Saved as design ${r.n}. Keep going, or export when you’re done.`);});
+$('saveNew').addEventListener('click',async()=>{if(!ready)return;const r=await storeCurrent(true);msg(`Saved as design ${r.n}.`);});
+$('saveExp').addEventListener('click',async()=>{if(!ready)return;const r=await storeCurrent(false);const x=await exportOne(r.d,r.n);
+  msg(x==='saved'||x==='shown'?`Design ${r.n} saved and exported.`:x==='declined'?`Design ${r.n} saved. Export cancelled.`:`Design ${r.n} saved, but the file could not be saved here.`);});
+$('editCancel').addEventListener('click',()=>{activeD=null;renderDesigns();});
+$('dColors').addEventListener('click',async()=>{if(!ready)return;for(const c of COLORS){const d={...snap({color:c.id}),id:newId()};d.thumb=await thumbOf(d);DESIGNS.push(d);}saveD();renderDesigns();msg('Saved 4 colour versions.');});
+$('dLayouts').addEventListener('click',async()=>{if(!ready)return;for(const l of LAYOUTS){const d={...snap({layout:l.id}),id:newId()};d.thumb=await thumbOf(d);DESIGNS.push(d);}saveD();renderDesigns();msg('Saved 5 layout versions.');});
+let clearArm=0;
+$('dClear').addEventListener('click',()=>{if(Date.now()-clearArm>3000){clearArm=Date.now();$('dClear').textContent='Click again to clear';setTimeout(()=>{$('dClear').textContent='Clear all';},3000);return;}
+  DESIGNS=[];activeD=null;clearArm=0;$('dClear').textContent='Clear all';saveD();renderDesigns();msg('Saved designs cleared.');});
 async function openDesign(d){
-  activeD=null;SNAPK.forEach(k=>{if(d[k]!==undefined)st[k]=d[k];});Object.assign(st.place,d.place||{});Object.assign(st.flip,d.flip||{});
+  SNAPK.forEach(k=>{if(d[k]!==undefined)st[k]=d[k];});Object.assign(st.place,d.place||{});Object.assign(st.flip,d.flip||{});
   $('eyebrow').value=st.eyebrow||'';$('title').value=st.title||'';$('post').value=st.post||'';$('extra').checked=st.extra!==false;
   syncType();syncLayouts();syncColor();syncPlace();
-  await pickIllus(st.illus);activeD=d.id;renderDesigns();
-  $('cv').scrollIntoView({block:'nearest',behavior:'smooth'});
+  activeD=d.id;renderDesigns();await pickIllus(st.illus);
+  msg(`Editing design ${DESIGNS.indexOf(d)+1}. Press Update when you’re happy, or Save as new to keep both.`);
 }
-let dTimer=0;
-function syncActive(){if(!activeD)return;clearTimeout(dTimer);dTimer=setTimeout(async()=>{const i=DESIGNS.findIndex(d=>d.id===activeD);if(i<0){activeD=null;return;}
-  const d={...DESIGNS[i],...snap()};d.thumb=await thumbOf(d);DESIGNS[i]=d;saveD();renderDesigns();},500);}
-$('dAll').addEventListener('click',()=>{const all=DESIGNS.every(d=>d.sel);DESIGNS.forEach(d=>d.sel=!all);saveD();renderDesigns();});
-$('dDel').addEventListener('click',()=>{const n=DESIGNS.filter(d=>d.sel).length;if(!n)return;DESIGNS=DESIGNS.filter(d=>!d.sel);if(!DESIGNS.some(d=>d.id===activeD))activeD=null;saveD();renderDesigns();msg(`${n} design${n>1?'s':''} removed.`);});
+$('designs').addEventListener('click',async e=>{
+  const card=e.target.closest('.dc');if(!card)return;const d=DESIGNS.find(x=>x.id===card.dataset.id);if(!d)return;
+  const act=e.target.closest('[data-act]');
+  if(act&&act.dataset.act==='rm'){DESIGNS=DESIGNS.filter(x=>x!==d);if(activeD===d.id)activeD=null;saveD();renderDesigns();return;}
+  if(act&&act.dataset.act==='dl'){const x=await exportOne(d,DESIGNS.indexOf(d)+1);msg(x==='saved'||x==='shown'?`Design ${DESIGNS.indexOf(d)+1} exported.`:x==='declined'?'Export cancelled.':'Could not save here.');return;}
+  openDesign(d);});
+$('designs').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('dc')){e.preventDefault();const d=DESIGNS.find(x=>x.id===e.target.dataset.id);if(d)openDesign(d);}});
 
 // store-only ZIP (no compression: PNGs are already compressed)
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
@@ -645,27 +672,17 @@ function zip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
   let cs=0;cen.forEach(x=>cs+=x.byteLength);const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cs,true);end.setUint32(16,off,true);
   return new Blob([...parts,...cen,end.buffer],{type:'application/zip'});}
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
-async function saveFile(fn,blob,isImg){
-  if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return 'saved';}
-  if(dlApi===undefined){try{dlApi=await window.claude.use('downloads')}catch(e){dlApi=null}}
-  if(dlApi){try{await dlApi.save({filename:fn,data:blob});return 'saved';}catch(e){if(e&&e.code==='declined')return 'declined';}}
-  if(isImg){showSave(blob);return 'shown';}
-  return 'failed';
-}
 $('dExport').addEventListener('click',async()=>{
-  const sel=DESIGNS.filter(d=>d.sel);if(!sel.length||!ready)return;
-  const btn=$('dExport');btn.disabled=true;const files=[];const used=new Set();
+  if(!DESIGNS.length||!ready)return;
+  if(DESIGNS.length===1){const x=await exportOne(DESIGNS[0],1);msg(x==='saved'||x==='shown'?'Exported 1 cover.':x==='declined'?'Export cancelled.':'Could not save here.');return;}
+  const btn=$('dExport');btn.disabled=true;const files=[];
   try{
-    for(let i=0;i<sel.length;i++){const d=sel[i];btn.textContent=`Rendering ${i+1} of ${sel.length}…`;
-      const cnv=await renderDesign(d,1);const blob=await new Promise(r=>cnv.toBlob(r,'image/png'));
-      let fn=`${String(DESIGNS.indexOf(d)+1).padStart(2,'0')}-${slug(d.post)||d.illus}-${d.layout.toLowerCase()}-${d.color==='custom'?d.customHex.slice(1).toLowerCase():d.color}.png`;
-      while(used.has(fn))fn=fn.replace(/\.png$/,'-b.png');used.add(fn);
-      files.push([fn,new Uint8Array(await blob.arrayBuffer()),blob]);}
-    const r=files.length===1?await saveFile('blog-cover-'+files[0][0],files[0][2],true):await saveFile(`blog-covers-${today()}.zip`,zip(files.map(f=>[f[0],f[1]])),false);
-    if(r==='saved'||r==='shown'){
-      sel.forEach(d=>LOG.unshift({t:Date.now(),illus:d.illus,color:d.color,hex:d.color==='custom'?d.customHex:'',layout:d.layout,extra:d.extra!==false?(LAYOUTS.find(l=>l.id===d.layout)||{}).extra:'',post:d.post||'',type:d.type}));
-      saveLog();renderLog();renderIlls();syncColor();msg(files.length===1?'Exported 1 cover.':`Exported ${files.length} covers as a ZIP.`);
-    }else msg(r==='declined'?'Export cancelled.':'Could not save here. Try opening the page in a browser tab.');
+    for(let i=0;i<DESIGNS.length;i++){btn.textContent=`Rendering ${i+1} of ${DESIGNS.length}…`;
+      const c=await renderDesign(DESIGNS[i],1);const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+      files.push([fileOf(DESIGNS[i],i+1),new Uint8Array(await blob.arrayBuffer())]);}
+    const r=await saveFile(`blog-covers-${today()}.zip`,zip(files),false);
+    if(r==='saved'){DESIGNS.forEach(logDesign);afterLog();msg(`Exported ${files.length} covers as a ZIP. Use “Clear all” to start a fresh set.`);}
+    else msg(r==='declined'?'Export cancelled.':'Could not save the ZIP here. Try opening the page in a browser tab.');
   }catch(e){msg('Export failed: '+e.message);}
   finally{btn.disabled=false;renderDesigns();}
 });
