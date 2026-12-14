@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blog cover generator</title>
+<meta name="claude:search" content="A generator for Daylight blog covers at 1200 by 700. You pick a cover type, one of six layouts, a torn-paper colour and an illustration from a library of 32 engravings, drag the illustration into place, add a threat name for advisories, and download a PNG. It keeps a log of recent covers and flags repeated illustrations or colours.">
+<style>
+@font-face{font-family:"Onest";font-weight:600;src:url(assets/onest-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Overpass Mono";font-weight:400;src:url(assets/overpass-mono-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Apris";font-weight:400;src:url(assets/apris-regular.otf) format("opentype")}
+@font-face{font-family:"DM Serif Display";font-weight:400;src:url(assets/dm-serif-display-latin-400-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#141213);--panel:light-dark(#fffef8,#1e1b1c);--ink:light-dark(#1c1a1b,#f3efe6);--mute:light-dark(#6b6466,#a59ea0);--line:light-dark(#e3ddd2,#353032);--coral:#ff3263;--deep:light-dark(#c61b48,#ff6f90);--warn:light-dark(#9a5b00,#ffc266)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Onest",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);min-height:100vh}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:24px 22px 28px;display:flex;flex-direction:column;gap:22px}
+.side h1{font-size:22px;line-height:1.15;margin:0}
+.sub{margin:4px 0 0;color:var(--mute);font-size:14px}
+.grp{display:flex;flex-direction:column;gap:8px}
+.lbl,.grp>label{font-size:13px;font-weight:600;color:var(--mute)}
+.types{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--line);background:none;border-radius:999px;padding:8px 13px;cursor:pointer;font-size:13.5px;min-height:40px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.hint{font-size:12.5px;color:var(--mute);margin:0}
+.layouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lay{border:2px solid var(--line);border-radius:10px;padding:3px;background:none;cursor:pointer;display:flex;flex-direction:column;gap:3px;align-items:stretch}
+.lay img{width:100%;aspect-ratio:12/7;object-fit:cover;border-radius:6px;display:block}
+.lay span{font-size:11.5px;line-height:1.2;color:var(--mute)}
+.lay[aria-pressed=true]{border-color:var(--ink)}
+.swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.sw{position:relative;border:2px solid var(--line);border-radius:12px;background:none;padding:5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:44px}
+.sw i{display:block;width:100%;aspect-ratio:1.3;border-radius:7px}
+.sw span{font-size:11.5px;line-height:1.2;white-space:nowrap}
+.sw[aria-pressed=true]{border-color:var(--ink)}
+.sw.custom i{background:conic-gradient(#ff3263,#ffb81c,#7c9184,#00afaa,#5a6cff,#ff99b1,#ff3263)}
+.sw .flag,.il .flag{position:absolute;top:-7px;right:-7px;background:var(--warn);color:var(--panel);font-size:10px;font-weight:700;border-radius:999px;padding:1px 6px}
+.custom-row{display:none;gap:8px;align-items:center}.custom-row.on{display:flex}
+.custom-row input[type=color]{width:48px;height:44px;border:1.5px solid var(--line);border-radius:10px;padding:3px;background:var(--bg);cursor:pointer;flex:none}
+.illtabs{display:flex;gap:6px}
+.ills{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;max-height:330px;overflow:auto;padding:8px 6px 4px 2px}
+.il{position:relative;border:2px solid var(--line);border-radius:10px;background:var(--coral);padding:3px;cursor:pointer;aspect-ratio:1}
+.il img{width:100%;height:100%;object-fit:contain;display:block}
+.il[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel) inset}
+.il .del{position:absolute;top:-7px;left:-7px;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);background:var(--panel);font-size:13px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.up{border:1.5px dashed var(--line);border-radius:10px;background:none;cursor:pointer;font-size:12px;font-weight:600;color:var(--mute);aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.up b{font-size:22px;line-height:1;color:var(--ink)}
+.illinfo{font-size:13px;margin:0;min-height:2.6em}
+.illinfo b{display:block}
+.place{display:grid;grid-template-columns:44px minmax(0,1fr) 54px;gap:6px 8px;align-items:center;font-size:13px}
+.place output{font-variant-numeric:tabular-nums;text-align:right;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--coral);height:28px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chk{display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer;min-height:32px}
+.chk input{width:18px;height:18px;accent-color:var(--coral)}
+input[type=text],textarea{width:100%;resize:vertical;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:11px 12px;font-size:16px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+.ghost{border:1.5px solid var(--line);background:none;border-radius:10px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:13px;min-height:36px}
+.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:600;cursor:pointer;min-height:44px}
+.pri{background:var(--coral);color:#fff;width:100%}
+.msg{font-size:13px;color:var(--deep);min-height:1.2em;margin:0}
+.warn{font-size:13px;color:var(--warn);margin:0}
+details{border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600;font-size:13.5px}
+.log{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.log li{display:flex;gap:8px;align-items:center}
+.log i{width:14px;height:14px;border-radius:4px;flex:none}
+.log span{color:var(--mute)}
+.stage{display:flex;align-items:flex-start;justify-content:center;padding:28px;position:sticky;top:0;height:100vh}
+.wrap{position:relative;width:min(100%,calc((100vh - 90px) * 12 / 7))}
+.wrap canvas{width:100%;aspect-ratio:12/7;height:auto;display:block;border-radius:8px;box-shadow:0 18px 50px rgba(0,0,0,.18);background:var(--coral);touch-action:none}
+.drop{position:absolute;inset:0;border:3px dashed #fff;border-radius:8px;background:rgba(28,26,27,.45);color:#fff;font-weight:600;display:none;align-items:center;justify-content:center;font-size:18px;pointer-events:none}
+.drop.on{display:flex}
+.tip{font-size:12.5px;color:var(--mute);text-align:center;margin:10px 0 0}
+dialog{border:0;border-radius:14px;padding:18px;max-width:min(92vw,720px);background:var(--panel);color:var(--ink)}
+dialog img{width:100%;display:block;border-radius:6px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.stage{order:-1;padding:16px;position:static;height:auto}.wrap{width:100%}.side{border-right:0;border-top:1px solid var(--line)}}
+</style>
+<div class="app">
+  <aside class="side">
+    <div>
+      <h1>Blog cover</h1>
+      <p class="sub">Daylight blog cover generator, 1200 × 700</p>
+    </div>
+
+    <div class="grp">
+      <span class="lbl">Cover type</span>
+      <div class="types" id="types"></div>
+      <p class="hint" id="typeHint"></p>
+    </div>
+
+    <div class="grp">
+      <span class="lbl">Layout</span>
+      <div class="layouts" id="layouts"></div>
+    </div>
+
+    <div class="grp" id="titleGrp">
+      <label for="title">Threat name</label>
+      <textarea id="title" rows="2" spellcheck="false"></textarea>
+      <p class="hint">Shown only on the Daylight advisory layout. Press Enter to break the line.</p>
+    </div>
+
+    <div class="grp">
+      <span class="lbl">Illustration</span>
+      <div class="illtabs"><button class="chip" id="tabSug" type="button" aria-pressed="true">Suggested</button><button class="chip" id="tabAll" type="button" aria-pressed="false">All 32</button></div>
+      <div class="ills" id="ills"></div>
+      <input type="file" id="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" hidden>
+      <p class="illinfo" id="illInfo"></p>
+    </div>
+
+    <div class="grp">
+      <span class="lbl">Position and size</span>
+      <div class="place">
+        <span>Size</span><input type="range" id="pS" min="30" max="200" step="1"><output id="oS"></output>
+        <span>X</span><input type="range" id="pX" min="-700" max="700" step="1"><output id="oX"></output>
+        <span>Y</span><input type="range" id="pY" min="-500" max="500" step="1"><output id="oY"></output>
+      </div>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="flip"> Flip horizontally</label>
+        <button class="ghost" id="resetPlace" type="button">Reset position</button>
+      </div>
+    </div>
+
+    <div class="grp">
+      <span class="lbl">Paper colour</span>
+      <div class="swatches" id="swatches"></div>
+      <div class="custom-row" id="customRow">
+        <input type="color" id="cPick" aria-label="Pick a custom colour">
+        <input type="text" id="cHex" maxlength="7" autocomplete="off" spellcheck="false" aria-label="Custom colour hex code">
+      </div>
+    </div>
+
+    <div class="grp">
+      <label for="eyebrow">Pill label</label>
+      <input type="text" id="eyebrow" maxlength="40" autocomplete="off" spellcheck="false">
+      <label class="chk"><input type="checkbox" id="extra" checked> Show the layout’s small extra (bubbles, key, cloud, fish…)</label>
+    </div>
+
+    <div class="grp">
+      <label for="post">Post title <span style="font-weight:400">(for your log, not shown on the cover)</span></label>
+      <input type="text" id="post" autocomplete="off">
+      <p class="warn" id="warn" role="status"></p>
+      <button class="btn pri" id="dl" type="button">Download PNG</button>
+      <p class="msg" id="msg" role="status"></p>
+      <details>
+        <summary>Recent covers</summary>
+        <ul class="log" id="log"></ul>
+        <p class="hint" style="margin-top:8px">Saved in this browser. Guide: wait five posts before reusing an illustration, don’t repeat the paper colour or extra back to back, and don’t make covers for customer stories, product announcements, or posts about MDR, Threat Hunting, Data Lake or Managed SIEM.</p>
+      </details>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <div class="wrap">
+      <canvas id="cv" width="1200" height="700" aria-label="Preview of the blog cover"></canvas>
+      <div class="drop" id="drop">Drop image to upload</div>
+      <p class="tip">Drag the illustration to move it · drag a corner or scroll over it to resize</p>
+    </div>
+  </main>
+</div>
+
+<dialog id="saveDlg">
+  <p style="margin:0 0 10px;font-weight:600">Right-click the image and choose “Save image as…” (long-press on mobile).</p>
+  <img id="saveImg" alt="Generated cover">
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="ghost" id="copyImg" type="button">Copy image</button><button class="ghost" id="closeDlg" type="button">Close</button></div>
+</dialog>
+
+<script>
+{
+/* ================= Design data (Figma "Blog cover tool") ================= */
+const W=1200,H=700;
+const BG='#FF3263', VELLUM='#FBF6DD', CORAL_DEEP='#C61B48';
+const COLORS=[
+  {id:'mustard',label:'Mustard',hex:'#FFB81C'},
+  {id:'pacific',label:'Pacific',hex:'#00AFAA'},
+  {id:'camo',label:'Camo',hex:'#7C9184'},
+  {id:'coral200',label:'Coral 200',hex:'#FF99B1'}
+];
+const TYPES=[
+  {id:'explainer',label:'Explainer',eyebrow:'Insights',hint:'Concepts, how-tos, best practices.'},
+  {id:'comparison',label:'Comparison',eyebrow:'Comparison',hint:'“vs”, alternatives, best-of lists, how to choose.'},
+  {id:'threat',label:'Threat research',eyebrow:'Threat research',hint:'Attacks, malware, vulnerabilities, threat actors, hunt findings.'},
+  {id:'advisory',label:'Daylight advisory',eyebrow:'Daylight advisory',hint:'Intelligence bulletins for the security community. Uses the advisory layout with a threat name.'},
+  {id:'news',label:'News',eyebrow:'News',hint:'News and milestones.'}
+];
+const E='explainer',C='comparison',T='threat',A='advisory',N='news';
+const ILLUS=[
+  ['telescope','Telescope on clouds','Cloud security, visibility',[E]],
+  ['periscope','Periscope in plants','Hidden or evasive activity, threat hunting',[E,T]],
+  ['radio-conch','Radio conch','Incident comms, advisory comms',[A]],
+  ['teacup','Teacup with a wave','Alert noise, false positives, fatigue',[E]],
+  ['tuning-fork','Tuning fork + winged keys','Detection tuning, detection rules',[E]],
+  ['key-birdhouse','Key with birdhouse','Trust, access in general',[E]],
+  ['keyring','Keyring with planets','Integrations, coverage across tools',[E]],
+  ['hourglass','Hourglass with sun','Response time, retention, deadlines',[E]],
+  ['windup-flower','Flower with wind-up key','Automation, playbooks, workflows',[E]],
+  ['winged-books','Winged books','Guides, research, “what is X”',[E]],
+  ['coral-stairs','Coral staircase','Process, how-tos, best practices, roadmaps',[E]],
+  ['escher-stairs','Escher stairs + cacti','Attack paths, lateral movement, privilege escalation',[E,T]],
+  ['balance-scale','Balance scale','Comparisons, best-of, ranked lists',[C]],
+  ['trumpet','Trumpet blooming into a flower','News',[N]],
+  ['lantern','Lantern with crescent moon flame','Threat research (default)',[T]],
+  ['compass','Compass with owl feather needle','Tracking attackers, actor profiles',[T]],
+  ['envelope','Winged envelope on a fishhook','Phishing, email threats',[E,T]],
+  ['magnifier','Magnifier with fern frond handle','DFIR, forensics, investigations',[E]],
+  ['spiderweb','Spiderweb in embroidery hoop','Monitoring, detection, coverage',[E]],
+  ['card-catalog','Tree-trunk card catalog','Logs, log retention',[E]],
+  ['tulip-stamp','Tulip seal stamp','Compliance',[E]],
+  ['padlock','Padlock with fingerprint and vine','Identity, privileged or conditional access, MFA',[E]],
+  ['calipers','Calipers holding an acorn','Benchmarks, evaluation frameworks, how to choose',[C]],
+  ['bell','Bell on a curved stem in a pot','Alerts, notifications, escalations',[E]],
+  ['crystal-ball','Key in a crystal ball','Predictions, trends, year-in-review',[E]],
+  ['walnut','Walnut shell split open','Alternatives, X vs Y',[C]],
+  ['beehive','Brass beehive with gear honeycomb','Agentic AI, AI SOC, autonomous investigation',[E]],
+  ['snail','Snail with vault-door shell','Endpoint security, EDR, ransomware',[E,T]],
+  ['watering-can','Watering can with knotted spout','Data protection, DLP, exfiltration',[E]],
+  ['peapod','Pea pod with tiny crates','Containers, Kubernetes, cloud-native',[E]],
+  ['ice-map','Ice-cube with map','Spare / general explainer',[E]],
+  ['mushroom','Mushroom','Spare / general explainer',[E]]
+].map(([id,label,use,types])=>({id,label,use,types,src:`assets/illus/${id}.webp`,thumb:`assets/thumbs/i-${id}.webp`}));
+const TYPE_DEFAULT={explainer:'winged-books',comparison:'balance-scale',threat:'lantern',advisory:'radio-conch',news:'trumpet'};
+
+const CODE=`pipeline "DLK / SRC-00402" {
+  mode        = continuous
+  collect     = [
+    "identity",
+    "endpoint",
+    "cloud",
+    "email"
+  ]
+
+  preserve    = raw
+  normalise   = "security_event/v1"
+  deduplicate = true
+
+  index_by = [
+    "timestamp",
+    "source",
+    "entity",
+    "indicator"
+  ]
+
+  retention = policy.apply("active")
+}
+
+batch = ingest("14:30:00–14:32:00")
+
+verify(batch.sources)
+verify(batch.sequence)
+verify(batch.hash_chain)
+
+lake.write(batch.raw, immutable=true)
+lake.write(batch.normalised, searchable=true)
+
+> events_received       2481
+> sources_expected          4
+> sources_present           4
+> late_events_recovered     3
+> schema_coverage       100.0%
+> integrity_check       VERIFIED
+> retention_state       COMMITTED
+> search_state          AVAILABLE`.split('\n');
+
+// Each layout = ordered layer list, bottom to top. Illustration box = the 800×800 cell the library images are drawn in.
+const LAYOUTS=[
+ {id:'L1',label:'Layout 1',color:'mustard',extra:'bubbles',layers:[
+   {t:'paper'},{t:'code',x:51.92,y:-135.69,w:299.431,h:585.132,fs:12.703,col:'#000'},{t:'grain'},
+   {t:'illus',x:400,y:0,s:800,flip:true},
+   {t:'img',k:'bubble-s',x:71,y:65,w:45.266,h:45.628,extra:1},{t:'img',k:'bubble-m',x:91,y:124.95,w:115.881,h:118.053,extra:1},
+   {t:'eyebrow',x:100,y:512}]},
+ {id:'L2',label:'Layout 2',color:'pacific',extra:'key balloon',layers:[
+   {t:'paper'},{t:'img',k:'grid-floor',x:0,y:573,w:1489.837,h:280.612},
+   {t:'illus',x:398.7,y:-7.9,s:805},{t:'grain'},
+   {t:'img',k:'key-balloon',x:100,y:92,w:168,h:168,extra:1},{t:'eyebrow',x:100,y:519}]},
+ {id:'L3',label:'Layout 3',color:'coral200',extra:'cloud',layers:[
+   {t:'plus',x:524,y:157,w:349,h:485},{t:'paper'},{t:'grain'},{t:'eyebrow',x:97,y:90},
+   {t:'illus',x:400,y:0,s:800},{t:'img',k:'clouds',x:-123,y:311,w:439,h:208.263,flip:true,extra:1}]},
+ {id:'L4',label:'Layout 4',color:'camo',extra:'winged key',layers:[
+   {t:'img',k:'grid-floor',x:-70,y:469,w:1489.837,h:280.612},{t:'paper'},{t:'eyebrow',x:97,y:90},
+   {t:'illus',x:400,y:0,s:800,flip:true},{t:'grain'},{t:'img',k:'winged-key',x:97,y:260,w:193,h:193,extra:1}]},
+ {id:'L5',label:'Layout 5',color:'mustard',extra:'flying fish',layers:[
+   {t:'paper'},{t:'eyebrow',x:97,y:90},{t:'grain'},{t:'code',x:310,y:263,w:299.431,h:585.132,fs:12.703,col:'#000'},
+   {t:'illus',x:400,y:15.1,s:800},{t:'img',k:'fish',x:97,y:263,w:281.059,h:183.625,flip:true,extra:1}]},
+ {id:'ADV',label:'Advisory',color:'mustard',extra:'cloud + swords',advisory:true,layers:[
+   {t:'grain',adv:true},{t:'code',x:527.04,y:191.03,w:321.6,h:628.5,fs:13.645,col:'#0d0c0c'},{t:'paper'},
+   {t:'illus',x:455.3,y:-74.6,s:827.4,tuck:{x:543,y:46,w:585.073,h:475}},{t:'eyebrow',x:77,y:84},
+   {t:'img',k:'cloud-swords',x:17,y:284,w:457,h:457,extra:1},{t:'title',x:82,y:191,w:713.873,fs:90}]}
+];
+const FONT={eyebrow:"'Onest',sans-serif",code:"'Overpass Mono',monospace",title:"'Apris','DM Serif Display',serif"};
+
+/* ================= State ================= */
+const KEY='blog-cover-v1', LOGKEY='blog-cover-log-v1';
+const DEF={type:'explainer',layout:'L1',color:'mustard',customHex:'#5A6CFF',illus:'windup-flower',eyebrow:'Insights',eyebrowEdited:false,title:'NemesIIS',post:'',extra:true,place:{},flip:{},tab:'sug'};
+let st=structuredClone(DEF);
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s==='object')st={...st,...s};}catch(e){}
+for(const k of ['place','flip'])if(!st[k]||typeof st[k]!=='object')st[k]={};
+let LOG=[];try{LOG=JSON.parse(localStorage.getItem(LOGKEY)||'[]');if(!Array.isArray(LOG))LOG=[];}catch(e){LOG=[];}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const saveLog=()=>{try{localStorage.setItem(LOGKEY,JSON.stringify(LOG.slice(0,50)))}catch(e){}};
+
+/* ================= Uploads (IndexedDB, this browser) ================= */
+const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('blog-cover',1);r.onupgradeneeded=()=>r.result.createObjectStore('img',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));
+  const tx=async(mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction('img',mode);const out=fn(t.objectStore('img'));t.oncomplete=()=>res(out&&out.result);t.onerror=()=>rej(t.error);});};
+  return{all:()=>tx('readonly',s=>s.getAll()),put:v=>tx('readwrite',s=>s.put(v)),del:id=>tx('readwrite',s=>s.delete(id))};})();
+const UPLOADS=[];
+
+/* ================= Assets ================= */
+const load=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error(src));i.src=src;});
+const IMG={}, ILLIMG={};
+const base={'grain-std':'assets/grain-std.jpg','grain-adv':'assets/grain-adv.jpg'};
+['bubble-s','bubble-m','key-balloon','clouds','winged-key','fish','cloud-swords','grid-floor'].forEach(k=>base[k]=`assets/extras/${k}.webp`);
+LAYOUTS.forEach(l=>{base[l.id+'-mask']=`assets/layouts/${l.id}-mask.png`;base[l.id+'-detail']=`assets/layouts/${l.id}-detail.png`;});
+const illusImg=id=>{const u=UPLOADS.find(u=>u.id===id);if(u)return Promise.resolve(u.img);if(ILLIMG[id])return ILLIMG[id];const it=ILLUS.find(i=>i.id===id)||ILLUS[0];return ILLIMG[id]=load(it.src);};
+
+/* ================= Rendering ================= */
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const ls=(ctx,px)=>{if('letterSpacing' in ctx)ctx.letterSpacing=px+'px';};
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);}
+function cssBaseline(ctx,top,lh,sample){const m=ctx.measureText(sample);const a=m.fontBoundingBoxAscent??m.actualBoundingBoxAscent,d=m.fontBoundingBoxDescent??m.actualBoundingBoxDescent;return top+(lh-(a+d))/2+a;}
+const layoutOf=()=>LAYOUTS.find(l=>l.id===st.layout)||LAYOUTS[0];
+const paperHex=()=>st.color==='custom'?(/^#[0-9a-f]{6}$/i.test(st.customHex)?st.customHex:DEF.customHex):(COLORS.find(c=>c.id===st.color)||COLORS[0]).hex;
+const pkey=()=>st.layout+':'+st.illus;
+const placeOf=k=>{const p=st.place[k];return{dx:+(p&&p.dx)||0,dy:+(p&&p.dy)||0,s:+(p&&p.s)||1};};
+function illusBox(L){const ly=L.layers.find(x=>x.t==='illus');const p=placeOf(pkey());const u=UPLOADS.find(u=>u.id===st.illus);
+  let s=ly.s*p.s, x=ly.x+(ly.s-s)/2+p.dx, y=ly.y+(ly.s-s)/2+p.dy;
+  return{x,y,w:s,h:s,fit:u?u.fit:null,flip:!!ly.flip!==!!st.flip[pkey()],layer:ly};}
+function drawIllus(ctx,img,b){ctx.save();ctx.translate(b.x+(b.flip?b.w:0),b.y);if(b.flip)ctx.scale(-1,1);
+  if(b.fit){const f=b.fit;ctx.drawImage(img,f.x*b.w,f.y*b.h,f.w*b.w,f.h*b.h);}else ctx.drawImage(img,0,0,b.w,b.h);ctx.restore();}
+let tmp=null;
+function render(out,S,illImg){
+  const L=layoutOf(), ctx=out.getContext('2d');
+  if(!tmp||tmp.width!==W*S){tmp=mk(W*S,H*S);}
+  const reset=()=>{ctx.setTransform(S,0,0,S,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ls(ctx,0);ctx.filter='none';};
+  reset();ctx.fillStyle=BG;ctx.fillRect(0,0,W,H);
+  for(const ly of L.layers){
+    if(ly.extra&&!st.extra)continue;
+    reset();
+    if(ly.t==='paper'){
+      const t=tmp.getContext('2d');t.setTransform(1,0,0,1,0,0);t.globalCompositeOperation='source-over';t.clearRect(0,0,tmp.width,tmp.height);
+      t.fillStyle=paperHex();t.fillRect(0,0,tmp.width,tmp.height);
+      t.globalCompositeOperation='destination-in';t.drawImage(IMG[L.id+'-mask'],0,0,tmp.width,tmp.height);t.globalCompositeOperation='source-over';
+      ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(tmp,0,0);
+      reset();ctx.globalCompositeOperation='multiply';ctx.drawImage(IMG[L.id+'-detail'],0,0,W,H);
+    }else if(ly.t==='grain'){
+      ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.5;ctx.drawImage(IMG[ly.adv?'grain-adv':'grain-std'],0,0,W,H);
+    }else if(ly.t==='img'){
+      const im=IMG[ly.k];ctx.save();ctx.translate(ly.x+(ly.flip?ly.w:0),ly.y);if(ly.flip)ctx.scale(-1,1);ctx.drawImage(im,0,0,ly.w,ly.h);ctx.restore();
+    }else if(ly.t==='plus'){
+      ctx.save();ctx.beginPath();ctx.rect(ly.x,ly.y,ly.w,ly.h);ctx.clip();ctx.globalAlpha=.4;ctx.strokeStyle='#1d1a1b';ctx.lineWidth=1;ctx.beginPath();
+      for(let y=ly.y+4;y<ly.y+ly.h+5;y+=24.75)for(let x=ly.x+3.85;x<ly.x+ly.w+5;x+=24.75){ctx.moveTo(x-4,y);ctx.lineTo(x+4,y);ctx.moveTo(x,y-4);ctx.lineTo(x,y+4);}
+      ctx.stroke();ctx.restore();
+    }else if(ly.t==='code'){
+      ctx.save();ctx.beginPath();ctx.rect(ly.x,ly.y,ly.w,ly.h);ctx.clip();ctx.globalAlpha=.2;
+      ctx.font=`400 ${ly.fs}px ${FONT.code}`;ls(ctx,-0.01*ly.fs);ctx.fillStyle=ly.col;ctx.textBaseline='alphabetic';
+      const bw=ly.w-1.3,bh=ly.fs*26.54;ctx.translate(ly.x+bw/2,ly.y+bh/2);ctx.rotate(-0.21*Math.PI/180);ctx.translate(-bw/2,-bh/2);
+      const b0=cssBaseline(ctx,0,ly.fs,'Hg');CODE.forEach((l,i)=>{if(l)ctx.fillText(l,0,b0+i*ly.fs);});
+      ctx.restore();
+    }else if(ly.t==='illus'){
+      if(!illImg)continue;
+      const b=illusBox(L);
+      if(ly.tuck){ // part inside the tear is clipped by the paper, the top part sits above it
+        const t=tmp.getContext('2d');t.setTransform(1,0,0,1,0,0);t.globalCompositeOperation='source-over';t.clearRect(0,0,tmp.width,tmp.height);
+        t.setTransform(S,0,0,S,0,0);drawIllus(t,illImg,b);t.setTransform(1,0,0,1,0,0);
+        t.globalCompositeOperation='destination-in';t.drawImage(IMG[L.id+'-mask'],0,0,tmp.width,tmp.height);t.globalCompositeOperation='source-over';
+        ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(tmp,0,0);reset();
+        const k=ly.tuck,dx=b.x-ly.x-(ly.s-b.w)/2,dy=b.y-ly.y-(ly.s-b.h)/2;
+        ctx.save();ctx.beginPath();ctx.rect(k.x+dx,k.y+dy,k.w,k.h);ctx.clip();drawIllus(ctx,illImg,b);ctx.restore();
+      }else drawIllus(ctx,illImg,b);
+    }else if(ly.t==='eyebrow'){
+      const et=(st.eyebrow||'').trim().toUpperCase();if(!et)continue;
+      let es=23.143;const setE=s=>{ctx.font=`600 ${s}px ${FONT.eyebrow}`;ls(ctx,0.08*s);};
+      setE(es);while(ctx.measureText(et).width+2*(23.143+1.929)>700&&es>12){es-=.5;setE(es);}
+      const ew=ctx.measureText(et).width+2*(23.143+1.929), eh=54.143;
+      rr(ctx,ly.x,ly.y,ew,eh,eh/2);ctx.fillStyle=VELLUM;ctx.fill();
+      rr(ctx,ly.x+.9645,ly.y+.9645,ew-1.929,eh-1.929,(eh-1.929)/2);ctx.lineWidth=1.929;ctx.strokeStyle=CORAL_DEEP;ctx.stroke();
+      ctx.fillStyle=CORAL_DEEP;ctx.fillText(et,ly.x+1.929+23.143,cssBaseline(ctx,ly.y+1.929+9.643,30.857,et));
+    }else if(ly.t==='title'){
+      const txt=(st.title||'').trim();if(!txt)continue;
+      let fs=ly.fs,lines;
+      const setT=s=>{ctx.font=`400 ${s}px ${FONT.title}`;ls(ctx,-0.01*s);};
+      const wrap=()=>{const out=[];for(const para of txt.split(/\n/)){let cur='';for(const w of para.split(/\s+/).filter(Boolean)){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width>ly.w&&cur){out.push(cur);cur=w;}else cur=t;}if(cur)out.push(cur);}return out;};
+      setT(fs);lines=wrap();
+      while((lines.length>3||lines.some(l=>ctx.measureText(l).width>ly.w))&&fs>44){fs-=2;setT(fs);lines=wrap();}
+      const cap=ctx.measureText('H').actualBoundingBoxAscent||fs*.66;
+      ctx.fillStyle='#fff';ctx.textBaseline='alphabetic';
+      lines.forEach((l,i)=>ctx.fillText(l,ly.x,ly.y+cap+i*fs*.92));
+    }
+  }
+  reset();
+}
+
+/* ================= UI ================= */
+const $=id=>document.getElementById(id);
+const cv=$('cv');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ready=false,raf=0,fast=false,curImg=null,pvS=(window.devicePixelRatio||1)>1.2?2:1;
+const ui={over:false,hot:null,focus:false};let drag=null;
+const msg=t=>{$('msg').textContent=t;};
+
+const cssK=()=>W/(cv.getBoundingClientRect().width||W);
+function alphaBox(img){try{const w=160,h=Math.max(1,Math.round(160*(img.naturalHeight||img.height)/(img.naturalWidth||img.width)));const c=mk(w,h),x=c.getContext('2d');x.drawImage(img,0,0,w,h);const d=x.getImageData(0,0,w,h).data;let l=w,t=h,r=-1,b=-1;for(let y=0;y<h;y++)for(let i=0;i<w;i++)if(d[(y*w+i)*4+3]>16){if(i<l)l=i;if(i>r)r=i;if(y<t)t=y;if(y>b)b=y;}return r<0?{l:0,t:0,r:1,b:1}:{l:l/w,t:t/h,r:(r+1)/w,b:(b+1)/h};}catch(e){return{l:0,t:0,r:1,b:1};}}
+const TRIM={};
+function visBox(){const b=illusBox(layoutOf());let f=TRIM[st.illus]||{l:0,t:0,r:1,b:1};
+  if(b.fit){const q=b.fit;f={l:q.x+f.l*q.w,t:q.y+f.t*q.h,r:q.x+f.r*q.w,b:q.y+f.b*q.h};}
+  if(b.flip)f={l:1-f.r,r:1-f.l,t:f.t,b:f.b};
+  return{x:b.x+f.l*b.w,y:b.y+f.t*b.h,w:(f.r-f.l)*b.w,h:(f.b-f.t)*b.h};}
+const corners=b=>[[b.x,b.y,'nwse'],[b.x+b.w,b.y,'nesw'],[b.x,b.y+b.h,'nesw'],[b.x+b.w,b.y+b.h,'nwse']];
+function drawFrame(S){const ctx=cv.getContext('2d'),k=cssK(),b=visBox(),strong=!!(drag||ui.hot||ui.focus);
+  ctx.setTransform(S,0,0,S,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  ctx.lineWidth=3*k;ctx.strokeStyle='rgba(20,18,19,.45)';ctx.setLineDash([]);ctx.strokeRect(b.x,b.y,b.w,b.h);
+  ctx.lineWidth=1.5*k;ctx.strokeStyle='#fff';ctx.setLineDash(strong?[]:[6*k,4*k]);ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.setLineDash([]);
+  if(strong){const h=9*k;for(const [x,y] of corners(b)){ctx.fillStyle='#fff';ctx.fillRect(x-h/2,y-h/2,h,h);ctx.lineWidth=1.5*k;ctx.strokeStyle='#1d1a1b';ctx.strokeRect(x-h/2,y-h/2,h,h);}}}
+const draw=()=>{if(!ready)return;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const S=fast?1:pvS;if(cv.width!==W*S){cv.width=W*S;cv.height=H*S;}render(cv,S,curImg);if(ui.over||ui.focus||drag)drawFrame(S);});};
+const commit=()=>{save();draw();checkWarn();};
+
+// cover types
+$('types').innerHTML=TYPES.map(t=>`<button type="button" class="chip" data-id="${t.id}">${esc(t.label)}</button>`).join('');
+function syncType(){document.querySelectorAll('#types .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===st.type));const t=TYPES.find(t=>t.id===st.type);$('typeHint').textContent=t?t.hint:'';$('titleGrp').style.display=layoutOf().advisory?'':'none';}
+$('types').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const prev=st.type;st.type=b.dataset.id;const t=TYPES.find(t=>t.id===st.type);
+  if(!st.eyebrowEdited){st.eyebrow=t.eyebrow;$('eyebrow').value=st.eyebrow;}
+  if(st.type==='advisory'&&prev!=='advisory')setLayout('ADV',false);
+  else if(st.type!=='advisory'&&st.layout==='ADV')setLayout('L1',false);
+  const it=ILLUS.find(i=>i.id===st.illus);if(prev!==st.type&&it&&!it.types.includes(st.type))pickIllus(TYPE_DEFAULT[st.type]);
+  syncType();renderIlls();commit();});
+
+// layouts
+$('layouts').innerHTML=LAYOUTS.map(l=>`<button type="button" class="lay" data-id="${l.id}"><img src="assets/thumbs/${l.id}.jpg" alt=""><span>${esc(l.label)}</span></button>`).join('');
+function setLayout(id,colorToo=true){st.layout=id;syncLayouts();syncType();syncPlace();}
+function syncLayouts(){document.querySelectorAll('.lay').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===st.layout));}
+$('layouts').addEventListener('click',e=>{const b=e.target.closest('.lay');if(!b)return;setLayout(b.dataset.id);commit();});
+
+// colours
+$('swatches').innerHTML=COLORS.map(c=>`<button type="button" class="sw" data-id="${c.id}"><i style="background:${c.hex}"></i><span>${esc(c.label)}</span></button>`).join('')+`<button type="button" class="sw custom" data-id="custom"><i></i><span>Custom</span></button>`;
+const syncColor=()=>{document.querySelectorAll('.sw').forEach(x=>{x.setAttribute('aria-pressed',x.dataset.id===st.color);x.querySelector('.flag')?.remove();if(LOG[0]&&LOG[0].color===x.dataset.id&&x.dataset.id!=='custom')x.insertAdjacentHTML('beforeend','<b class="flag" title="Used on the last cover">last</b>');});$('customRow').classList.toggle('on',st.color==='custom');$('cPick').value=st.customHex.toLowerCase();$('cHex').value=st.customHex.toUpperCase();};
+$('swatches').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;st.color=b.dataset.id;syncColor();commit();});
+$('cPick').addEventListener('input',()=>{st.customHex=$('cPick').value.toUpperCase();$('cHex').value=st.customHex;commit();});
+$('cHex').addEventListener('input',()=>{let v=$('cHex').value.trim();if(v&&v[0]!=='#')v='#'+v;if(/^#[0-9a-f]{6}$/i.test(v)){st.customHex=v.toUpperCase();$('cPick').value=v.toLowerCase();commit();}});
+
+// illustrations
+function recentIdx(id){const i=LOG.findIndex(l=>l.illus===id);return i>=0&&i<5?i:-1;}
+function renderIlls(){
+  const list=st.tab==='all'?ILLUS:ILLUS.filter(i=>i.types.includes(st.type));
+  const items=[...list.map(i=>({id:i.id,label:i.label,thumb:i.thumb,title:`${i.label} — ${i.use}`})),...UPLOADS.map(u=>({id:u.id,label:u.label,thumb:u.src,title:u.label+' (upload)',up:true}))];
+  $('ills').innerHTML=items.map(i=>{const r=recentIdx(i.id);return `<button type="button" class="il" data-id="${esc(i.id)}" aria-pressed="${i.id===st.illus}" title="${esc(i.title)}"><img src="${esc(i.thumb)}" alt="${esc(i.label)}" loading="lazy">${r>=0?`<b class="flag" title="Used ${r+1} cover(s) ago">recent</b>`:''}${i.up?`<span class="del" data-del="${esc(i.id)}" role="button" aria-label="Remove ${esc(i.label)}">×</span>`:''}</button>`;}).join('')+`<button type="button" class="up" id="upBtn"><b>+</b>Upload</button>`;
+  $('tabSug').setAttribute('aria-pressed',st.tab!=='all');$('tabAll').setAttribute('aria-pressed',st.tab==='all');
+  const it=ILLUS.find(i=>i.id===st.illus),u=UPLOADS.find(u=>u.id===st.illus);
+  $('illInfo').innerHTML=it?`<b>${esc(it.label)}</b>${esc(it.use)}`:u?`<b>${esc(u.label)}</b>Uploaded image`:'';
+}
+async function pickIllus(id){st.illus=id;renderIlls();syncPlace();try{const im=await illusImg(id);if(st.illus!==id)return;curImg=im;if(!TRIM[id])TRIM[id]=alphaBox(im);}catch(e){msg('Could not load that illustration.');}commit();}
+$('ills').addEventListener('click',async e=>{
+  const d=e.target.closest('[data-del]');
+  if(d){e.stopPropagation();const id=d.dataset.del;const i=UPLOADS.findIndex(u=>u.id===id);if(i>=0)UPLOADS.splice(i,1);try{await idb.del(id)}catch(er){}if(st.illus===id)pickIllus(TYPE_DEFAULT[st.type]);else renderIlls();return;}
+  if(e.target.closest('#upBtn')){$('file').click();return;}
+  const b=e.target.closest('.il');if(b)pickIllus(b.dataset.id);});
+$('tabSug').addEventListener('click',()=>{st.tab='sug';renderIlls();save();});
+$('tabAll').addEventListener('click',()=>{st.tab='all';renderIlls();save();});
+$('file').addEventListener('change',()=>{const f=$('file').files[0];if(f)addUpload(f);$('file').value='';});
+async function makeUpload(rec){const src=URL.createObjectURL(rec.blob);const img=await load(src);const iw=img.naturalWidth||img.width||1,ih=img.naturalHeight||img.height||1;
+  const s=Math.min(1/iw,1/ih)*Math.max(iw,ih);const w=iw>=ih?1:iw/ih,h=ih>=iw?1:ih/iw;
+  return{id:rec.id,label:rec.name||'Upload',src,img,fit:{x:(1-w)/2,y:1-h,w,h}};}
+async function addUpload(f){if(!/^image\//.test(f.type)){msg('That file is not an image.');return;}
+  const rec={id:'u'+Date.now().toString(36),name:f.name.replace(/\.[^.]+$/,'').slice(0,40),blob:f,added:Date.now()};
+  try{const u=await makeUpload(rec);UPLOADS.push(u);TRIM[u.id]=alphaBox(u.img);try{await idb.put(rec)}catch(er){msg('Image added for this session only (browser storage unavailable).');}st.tab='all';pickIllus(u.id);}catch(er){msg('Could not read that image.');}}
+
+// position & size
+const pS=$('pS'),pX=$('pX'),pY=$('pY');
+function syncPlace(){const p=placeOf(pkey());pS.value=Math.round(p.s*100);pX.value=Math.round(p.dx);pY.value=Math.round(p.dy);$('oS').textContent=Math.round(p.s*100)+'%';$('oX').textContent=Math.round(p.dx);$('oY').textContent=Math.round(p.dy);$('flip').checked=!!st.flip[pkey()];}
+const setPlace=o=>{st.place[pkey()]={...placeOf(pkey()),...o};syncPlace();commit();};
+pS.addEventListener('input',()=>setPlace({s:pS.value/100}));
+pX.addEventListener('input',()=>setPlace({dx:+pX.value}));
+pY.addEventListener('input',()=>setPlace({dy:+pY.value}));
+$('flip').addEventListener('change',()=>{st.flip[pkey()]=$('flip').checked;commit();});
+$('resetPlace').addEventListener('click',()=>{delete st.place[pkey()];delete st.flip[pkey()];syncPlace();commit();});
+const placeGrp=pS.closest('.grp');placeGrp.addEventListener('focusin',()=>{ui.focus=true;draw();});placeGrp.addEventListener('focusout',()=>{ui.focus=false;draw();});
+
+// drag / resize on the preview
+const toDesign=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};};
+const hit=p=>{const b=visBox();return p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h;};
+const hitCorner=p=>{const r=14*cssK();return corners(visBox()).find(([x,y])=>Math.abs(p.x-x)<=r&&Math.abs(p.y-y)<=r);};
+const setCursor=c=>{cv.style.cursor=c||'';};
+cv.addEventListener('pointerdown',e=>{const p=toDesign(e),q=placeOf(pkey()),cn=hitCorner(p);
+  if(cn){const b=illusBox(layoutOf()),cx=b.x+b.w/2,cy=b.y+b.h/2;drag={mode:'size',q,cx,cy,d0:Math.hypot(p.x-cx,p.y-cy)||1};}
+  else if(hit(p))drag={mode:'move',p,q};else return;
+  cv.setPointerCapture(e.pointerId);fast=true;setCursor(cn?cn[2]+'-resize':'grabbing');e.preventDefault();draw();});
+cv.addEventListener('pointermove',e=>{const p=toDesign(e);
+  if(!drag){const cn=hitCorner(p),h=cn?'corner':hit(p)?'body':null;setCursor(cn?cn[2]+'-resize':h?'grab':'');if(h!==ui.hot||!ui.over){ui.hot=h;ui.over=true;draw();}return;}
+  const k=pkey();
+  if(drag.mode==='move')st.place[k]={...drag.q,dx:Math.max(-700,Math.min(700,Math.round(drag.q.dx+p.x-drag.p.x))),dy:Math.max(-500,Math.min(500,Math.round(drag.q.dy+p.y-drag.p.y)))};
+  else st.place[k]={...drag.q,s:Math.round(Math.max(.3,Math.min(2,drag.q.s*Math.hypot(p.x-drag.cx,p.y-drag.cy)/drag.d0))*100)/100};
+  syncPlace();draw();});
+const endDrag=()=>{if(!drag)return;drag=null;fast=false;setCursor('');commit();};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('pointerenter',()=>{ui.over=true;draw();});
+cv.addEventListener('pointerleave',()=>{ui.over=false;ui.hot=null;if(!drag)draw();});
+cv.addEventListener('wheel',e=>{if(!hit(toDesign(e)))return;e.preventDefault();const q=placeOf(pkey());st.place[pkey()]={...q,s:Math.max(.3,Math.min(2,q.s*(e.deltaY<0?1.04:1/1.04)))};syncPlace();commit();},{passive:false});
+const wrapEl=cv.parentElement;
+wrapEl.addEventListener('dragover',e=>{if([...e.dataTransfer.items].some(i=>i.kind==='file')){e.preventDefault();$('drop').classList.add('on');}});
+wrapEl.addEventListener('dragleave',()=>$('drop').classList.remove('on'));
+wrapEl.addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('on');const f=[...e.dataTransfer.files].find(f=>/^image\//.test(f.type));if(f)addUpload(f);});
+
+// text fields
+const eyIn=$('eyebrow');eyIn.addEventListener('input',()=>{st.eyebrow=eyIn.value;st.eyebrowEdited=true;commit();});
+$('title').addEventListener('input',()=>{st.title=$('title').value;commit();});
+$('post').addEventListener('input',()=>{st.post=$('post').value;save();});
+$('extra').addEventListener('change',()=>{st.extra=$('extra').checked;commit();});
+
+/* ================= Guide checks + log ================= */
+function checkWarn(){
+  const w=[];const r=recentIdx(st.illus);
+  if(r>=0)w.push(`This illustration was used ${r===0?'on the last cover':r+1+' covers ago'}. The guide asks for at least five posts in between.`);
+  if(LOG[0]&&st.color!=='custom'&&LOG[0].color===st.color)w.push('Same paper colour as the last cover.');
+  const ex=st.extra?layoutOf().extra:'';if(LOG[0]&&ex&&LOG[0].extra===ex)w.push('Same extra as the last cover.');
+  $('warn').textContent=w.join(' ');
+}
+function renderLog(){
+  $('log').innerHTML=LOG.length?LOG.slice(0,12).map(l=>{const it=ILLUS.find(i=>i.id===l.illus);const c=(COLORS.find(c=>c.id===l.color)||{}).hex||l.hex||'#999';
+    return `<li><i style="background:${esc(c)}"></i>${esc(it?it.label:'Upload')}<span>· ${esc(l.post||'untitled')} · ${esc(new Date(l.t).toLocaleDateString())}</span></li>`;}).join(''):'<li><span>No covers yet.</span></li>';
+}
+
+/* ================= Export ================= */
+let dlApi;const slug=s=>(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
+let lastBlob=null;
+function showSave(blob){lastBlob=blob;$('saveImg').src=URL.createObjectURL(blob);try{$('saveDlg').showModal()}catch(e){$('saveDlg').setAttribute('open','')}}
+$('closeDlg').addEventListener('click',()=>$('saveDlg').close());
+$('copyImg').addEventListener('click',async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':lastBlob})]);$('copyImg').textContent='Copied';}catch(e){$('copyImg').textContent='Copy not allowed here';}});
+$('dl').addEventListener('click',async()=>{
+  if(!ready||!curImg)return;
+  const c=mk(W,H);render(c,1,curImg);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  const fn=`blog-cover-${slug(st.post)||st.illus}-${st.color==='custom'?st.customHex.slice(1).toLowerCase():st.color}.png`;
+  const logIt=()=>{LOG.unshift({t:Date.now(),illus:st.illus,color:st.color,hex:paperHex(),layout:st.layout,extra:st.extra?layoutOf().extra:'',post:st.post||'',type:st.type});saveLog();renderLog();renderIlls();syncColor();$('warn').textContent='Logged in Recent covers.';};
+  if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg('Downloaded '+fn);logIt();return;}
+  if(dlApi===undefined){try{dlApi=await window.claude.use('downloads')}catch(e){dlApi=null}}
+  if(dlApi){try{await dlApi.save({filename:fn,data:blob});msg('Saved '+fn);logIt();}catch(e){if(e&&e.code==='declined')msg('Download cancelled.');else{showSave(blob);logIt();}}return;}
+  showSave(blob);logIt();
+});
+
+/* ================= Boot ================= */
+$('eyebrow').value=st.eyebrow;$('title').value=st.title;$('post').value=st.post;$('extra').checked=st.extra!==false;
+syncType();syncLayouts();syncColor();renderIlls();syncPlace();renderLog();checkWarn();
+(async()=>{
+  try{
+    await Promise.all(Object.entries(base).map(async([k,src])=>{IMG[k]=await load(src);}));
+    try{const recs=await idb.all();for(const r of (recs||[]).sort((a,b)=>a.added-b.added)){try{const u=await makeUpload(r);UPLOADS.push(u);TRIM[u.id]=alphaBox(u.img);}catch(e){}}}catch(e){}
+    if(!ILLUS.some(i=>i.id===st.illus)&&!UPLOADS.some(u=>u.id===st.illus))st.illus=TYPE_DEFAULT[st.type]||'winged-books';
+    renderIlls();
+    curImg=await illusImg(st.illus);TRIM[st.illus]=alphaBox(curImg);
+    await Promise.all([`600 23px ${FONT.eyebrow}`,`400 13px ${FONT.code}`,`400 90px ${FONT.title}`].map(f=>document.fonts.load(f,'INSIGHTS pipeline Lorem').catch(()=>{})));
+    ready=true;draw();document.fonts.ready.then(draw);
+  }catch(e){msg('Could not load '+e.message);}
+})();
+addEventListener('resize',()=>{pvS=(window.devicePixelRatio||1)>1.2?2:1;draw();});
+}
+</script>
+</body>
+</html>
