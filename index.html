@@ -45,15 +45,22 @@ button,input,select{font:inherit;color:inherit}
 .custom-row{display:none;gap:8px;align-items:center}.custom-row.on{display:flex}
 .custom-row input[type=color]{width:48px;height:44px;border:1.5px solid var(--line);border-radius:10px;padding:3px;background:var(--bg);cursor:pointer;flex:none}
 .illtabs{display:flex;gap:6px}
-.ills{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;max-height:330px;overflow:auto;padding:8px 6px 4px 2px}
-.il{position:relative;border:2px solid var(--line);border-radius:10px;background:var(--coral);padding:3px;cursor:pointer;aspect-ratio:1}
-.il img{width:100%;height:100%;object-fit:contain;display:block}
-.il[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel) inset}
-.il .del{position:absolute;top:-7px;left:-7px;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);background:var(--panel);font-size:13px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer}
-.up{border:1.5px dashed var(--line);border-radius:10px;background:none;cursor:pointer;font-size:12px;font-weight:600;color:var(--mute);aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.up b{font-size:22px;line-height:1;color:var(--ink)}
-.illinfo{font-size:13px;margin:0;min-height:2.6em}
-.illinfo b{display:block}
+.ills{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto;padding:2px 4px 2px 2px}
+.il{position:relative;display:flex;gap:12px;align-items:center;border:2px solid var(--line);border-radius:12px;background:none;padding:6px 10px 6px 6px;cursor:pointer;text-align:left;width:100%}
+.il:hover{border-color:var(--mute)}
+.il[aria-pressed=true]{border-color:var(--ink);background:light-dark(#fff,#262223)}
+.il .th{flex:none;width:64px;height:64px;border-radius:8px;background:var(--coral);display:block;padding:3px}
+.il .th img{width:100%;height:100%;object-fit:contain;display:block}
+.il .tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.il .nm{font-weight:600;font-size:14px;line-height:1.25}
+.il .mean{font-size:12.5px;line-height:1.35;color:var(--mute)}
+.il .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+.il .tags i{font-style:normal;font-size:10.5px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:0 7px;color:var(--mute)}
+.il .flag{position:static;align-self:flex-start;flex:none}
+.il .del{flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer}
+.up{display:flex;gap:12px;align-items:center;border:1.5px dashed var(--line);border-radius:12px;background:none;cursor:pointer;padding:6px 10px 6px 6px;width:100%;text-align:left;font-weight:600;font-size:14px}
+.up b{flex:none;width:64px;height:40px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--mute)}
+.up span{font-weight:400;font-size:12.5px;color:var(--mute);display:block}
 .place{display:grid;grid-template-columns:44px minmax(0,1fr) 54px;gap:6px 8px;align-items:center;font-size:13px}
 .place output{font-variant-numeric:tabular-nums;text-align:right;color:var(--mute)}
 input[type=range]{width:100%;accent-color:var(--coral);height:28px}
@@ -134,7 +141,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <div class="illtabs"><button class="chip" id="tabSug" type="button" aria-pressed="true">Suggested</button><button class="chip" id="tabAll" type="button" aria-pressed="false">All 32</button></div>
       <div class="ills" id="ills"></div>
       <input type="file" id="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" hidden>
-      <p class="illinfo" id="illInfo"></p>
+      
       <details class="adj" id="adj">
         <summary>Position, size and flip</summary>
         <div class="place">
@@ -201,8 +208,6 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         <div class="trayhead">
           <b>Saved designs</b><span id="dCount"></span>
           <span class="sp"></span>
-          <button class="ghost" id="dColors" type="button" title="Save the current design in all 4 paper colours">+ All 4 colours</button>
-          <button class="ghost" id="dLayouts" type="button" title="Save the current design in all 5 layouts">+ All 5 layouts</button>
           <button class="ghost" id="dClear" type="button">Clear all</button>
           <button class="btn pri" id="dExport" type="button">Export all</button>
         </div>
@@ -501,11 +506,11 @@ $('cHex').addEventListener('input',()=>{let v=$('cHex').value.trim();if(v&&v[0]!
 function recentIdx(id){const i=LOG.findIndex(l=>l.illus===id);return i>=0&&i<5?i:-1;}
 function renderIlls(){
   const list=st.tab==='all'?ILLUS:ILLUS.filter(i=>i.types.includes(st.type));
-  const items=[...list.map(i=>({id:i.id,label:i.label,thumb:i.thumb,title:`${i.label} — ${i.use}`})),...UPLOADS.map(u=>({id:u.id,label:u.label,thumb:u.src,title:u.label+' (upload)',up:true}))];
-  $('ills').innerHTML=items.map(i=>{const r=recentIdx(i.id);return `<button type="button" class="il" data-id="${esc(i.id)}" aria-pressed="${i.id===st.illus}" title="${esc(i.title)}"><img src="${esc(i.thumb)}" alt="${esc(i.label)}" loading="lazy">${r>=0?`<b class="flag" title="Used ${r+1} cover(s) ago">recent</b>`:''}${i.up?`<span class="del" data-del="${esc(i.id)}" role="button" aria-label="Remove ${esc(i.label)}">×</span>`:''}</button>`;}).join('')+`<button type="button" class="up" id="upBtn"><b>+</b>Upload</button>`;
+  const TL=Object.fromEntries(TYPES.map(t=>[t.id,t.label]));
+  const items=[...list.map(i=>({id:i.id,label:i.label,thumb:i.thumb,use:i.use,tags:i.types.map(t=>TL[t])})),...UPLOADS.map(u=>({id:u.id,label:u.label,thumb:u.src,use:'Your uploaded image',tags:[],up:true}))];
+  $('ills').innerHTML=items.map(i=>{const r=recentIdx(i.id);return `<button type="button" class="il" data-id="${esc(i.id)}" aria-pressed="${i.id===st.illus}"><span class="th"><img src="${esc(i.thumb)}" alt="" loading="lazy"></span><span class="tx"><span class="nm">${esc(i.label)}</span><span class="mean">${esc(i.use)}</span>${i.tags.length?`<span class="tags">${i.tags.map(t=>`<i>${esc(t)}</i>`).join('')}</span>`:''}</span>${r>=0?`<b class="flag" title="Used ${r+1} cover(s) ago">recent</b>`:''}${i.up?`<span class="del" data-del="${esc(i.id)}" role="button" aria-label="Remove ${esc(i.label)}">×</span>`:''}</button>`;}).join('')+`<button type="button" class="up" id="upBtn"><b>+</b><span>Upload your own image<span>PNG or WebP with a transparent background</span></span></button>`;
+  const sel=$('ills').querySelector('[aria-pressed="true"]');if(sel&&!renderIlls.did){renderIlls.did=1;sel.scrollIntoView({block:'nearest'});}
   $('tabSug').setAttribute('aria-pressed',st.tab!=='all');$('tabAll').setAttribute('aria-pressed',st.tab==='all');
-  const it=ILLUS.find(i=>i.id===st.illus),u=UPLOADS.find(u=>u.id===st.illus);
-  $('illInfo').innerHTML=it?`<b>${esc(it.label)}</b>${esc(it.use)}`:u?`<b>${esc(u.label)}</b>Uploaded image`:'';
 }
 async function pickIllus(id){st.illus=id;renderIlls();syncPlace();try{const im=await illusImg(id);if(st.illus!==id)return;curImg=im;if(!TRIM[id])TRIM[id]=alphaBox(im);}catch(e){msg('Could not load that illustration.');}commit();}
 $('ills').addEventListener('click',async e=>{
@@ -640,8 +645,6 @@ $('saveNew').addEventListener('click',async()=>{if(!ready)return;const r=await s
 $('saveExp').addEventListener('click',async()=>{if(!ready)return;const r=await storeCurrent(false);const x=await exportOne(r.d,r.n);
   msg(x==='saved'||x==='shown'?`Design ${r.n} saved and exported.`:x==='declined'?`Design ${r.n} saved. Export cancelled.`:`Design ${r.n} saved, but the file could not be saved here.`);});
 $('editCancel').addEventListener('click',()=>{activeD=null;renderDesigns();});
-$('dColors').addEventListener('click',async()=>{if(!ready)return;for(const c of COLORS){const d={...snap({color:c.id}),id:newId()};d.thumb=await thumbOf(d);DESIGNS.push(d);}saveD();renderDesigns();msg('Saved 4 colour versions.');});
-$('dLayouts').addEventListener('click',async()=>{if(!ready)return;for(const l of LAYOUTS){const d={...snap({layout:l.id}),id:newId()};d.thumb=await thumbOf(d);DESIGNS.push(d);}saveD();renderDesigns();msg('Saved 5 layout versions.');});
 let clearArm=0;
 $('dClear').addEventListener('click',()=>{if(Date.now()-clearArm>3000){clearArm=Date.now();$('dClear').textContent='Click again to clear';setTimeout(()=>{$('dClear').textContent='Clear all';},3000);return;}
   DESIGNS=[];activeD=null;clearArm=0;$('dClear').textContent='Clear all';saveD();renderDesigns();msg('Saved designs cleared.');});
