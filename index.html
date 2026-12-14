@@ -65,6 +65,17 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--coral);outline-
 .ghost{border:1.5px solid var(--line);background:none;border-radius:10px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:13px;min-height:36px}
 .btn{border:0;border-radius:12px;padding:12px 16px;font-weight:600;cursor:pointer;min-height:44px}
 .pri{background:var(--coral);color:#fff;width:100%}
+.pri:disabled{opacity:.45;cursor:default}
+.sec{background:none;border:1.5px solid var(--line);width:100%}
+.designs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.designs:empty{display:none}
+.dc{position:relative;border:2px solid var(--line);border-radius:10px;padding:4px;background:none;cursor:pointer;display:flex;flex-direction:column;gap:4px;text-align:left}
+.dc img{width:100%;aspect-ratio:12/7;object-fit:cover;border-radius:6px;display:block}
+.dc .cap{font-size:11.5px;line-height:1.25;color:var(--mute);padding:0 2px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc.on{border-color:var(--coral)}
+.dc .ck{position:absolute;top:8px;left:8px;width:22px;height:22px;accent-color:var(--coral);cursor:pointer}
+.dc .rm{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(255,254,248,.92);color:#1c1a1b;font-size:14px;line-height:1;cursor:pointer}
+.dc .badge{position:absolute;bottom:26px;left:8px;background:var(--coral);color:#fff;font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 7px}
 .msg{font-size:13px;color:var(--deep);min-height:1.2em;margin:0}
 .warn{font-size:13px;color:var(--warn);margin:0}
 details{border-top:1px solid var(--line);padding-top:12px}
@@ -148,8 +159,28 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <label for="post">Post title <span style="font-weight:400">(for your log, not shown on the cover)</span></label>
       <input type="text" id="post" autocomplete="off">
       <p class="warn" id="warn" role="status"></p>
-      <button class="btn pri" id="dl" type="button">Download PNG</button>
+      <button class="btn sec" id="dl" type="button">Download this cover (PNG)</button>
       <p class="msg" id="msg" role="status"></p>
+    </div>
+
+    <div class="grp" id="designsGrp">
+      <span class="lbl">Designs <span id="dCount" style="font-weight:400"></span></span>
+      <div class="row">
+        <button class="ghost" id="dAdd" type="button">+ Add this design</button>
+        <button class="ghost" id="dColors" type="button">+ In all 4 colours</button>
+        <button class="ghost" id="dLayouts" type="button">+ In all 5 layouts</button>
+      </div>
+      <p class="hint" id="dEditing"></p>
+      <div class="designs" id="designs"></div>
+      <div class="row" id="dTools">
+        <button class="ghost" id="dAll" type="button">Select all</button>
+        <button class="ghost" id="dDel" type="button">Remove selected</button>
+      </div>
+      <button class="btn pri" id="dExport" type="button">Export selected</button>
+      <p class="hint">Click a design to open it in the editor. While it’s open, your changes save back to it. Several designs export as one ZIP of PNGs.</p>
+    </div>
+
+    <div class="grp">
       <details>
         <summary>Recent covers</summary>
         <ul class="log" id="log"></ul>
@@ -428,7 +459,7 @@ function drawFrame(S){const ctx=cv.getContext('2d'),k=cssK(),b=visBox(),strong=!
   ctx.lineWidth=1.5*k;ctx.strokeStyle='#fff';ctx.setLineDash(strong?[]:[6*k,4*k]);ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.setLineDash([]);
   if(strong){const h=9*k;for(const [x,y] of corners(b)){ctx.fillStyle='#fff';ctx.fillRect(x-h/2,y-h/2,h,h);ctx.lineWidth=1.5*k;ctx.strokeStyle='#1d1a1b';ctx.strokeRect(x-h/2,y-h/2,h,h);}}}
 const draw=()=>{if(!ready)return;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const S=fast?1:pvS;if(cv.width!==W*S){cv.width=W*S;cv.height=H*S;}render(cv,S,curImg);if(ui.over||ui.focus||drag)drawFrame(S);});};
-const commit=()=>{save();draw();checkWarn();};
+const commit=()=>{save();draw();checkWarn();syncActive();};
 
 // cover types
 $('types').innerHTML=TYPES.map(t=>`<button type="button" class="chip" data-id="${t.id}">${esc(t.label)}</button>`).join('');
@@ -516,7 +547,7 @@ wrapEl.addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove
 // text fields
 const eyIn=$('eyebrow');eyIn.addEventListener('input',()=>{st.eyebrow=eyIn.value;st.eyebrowEdited=true;commit();});
 $('title').addEventListener('input',()=>{st.title=$('title').value;commit();});
-$('post').addEventListener('input',()=>{st.post=$('post').value;save();});
+$('post').addEventListener('input',()=>{st.post=$('post').value;save();syncActive();});
 $('extra').addEventListener('change',()=>{st.extra=$('extra').checked;commit();});
 
 /* ================= Guide checks + log ================= */
@@ -550,9 +581,98 @@ $('dl').addEventListener('click',async()=>{
   showSave(blob);logIt();
 });
 
+/* ================= Designs (batch) ================= */
+const DKEY='blog-cover-designs-v1';
+const SNAPK=['type','layout','color','customHex','illus','eyebrow','eyebrowEdited','title','post','extra'];
+let DESIGNS=[];try{DESIGNS=JSON.parse(localStorage.getItem(DKEY)||'[]');if(!Array.isArray(DESIGNS))DESIGNS=[];}catch(e){DESIGNS=[];}
+let activeD=null;
+const saveD=()=>{try{localStorage.setItem(DKEY,JSON.stringify(DESIGNS.slice(0,80)))}catch(e){msg('Browser storage is full: remove a few designs.');}};
+function snap(over={}){const o={};SNAPK.forEach(k=>o[k]=st[k]);Object.assign(o,over);const k=o.layout+':'+o.illus;
+  o.place=st.place[k]?{[k]:st.place[k]}:{};o.flip=st.flip[k]!=null?{[k]:st.flip[k]}:{};return o;}
+// Render a saved design synchronously with its own state (image loaded first, so the live preview never sees the swap)
+async function renderDesign(s,S){const im=await illusImg(s.illus);if(!TRIM[s.illus])TRIM[s.illus]=alphaBox(im);
+  const saved=st;st={...saved,...s,place:{...saved.place,...s.place},flip:{...saved.flip,...s.flip}};
+  const c=mk(Math.round(W*S),Math.round(H*S));try{render(c,S,im);}finally{st=saved;tmp=null;}return c;}
+async function thumbOf(s){return (await renderDesign(s,0.2)).toDataURL('image/jpeg',.72);}
+const dLabel=d=>{const it=ILLUS.find(i=>i.id===d.illus),c=COLORS.find(c=>c.id===d.color),L=LAYOUTS.find(l=>l.id===d.layout);
+  return `${L?L.label:''} · ${c?c.label:d.customHex} · ${it?it.label:'Upload'}${d.type==='advisory'&&d.title?' · '+d.title.replace(/\n/g,' '):''}`;};
+function renderDesigns(){
+  $('designs').innerHTML=DESIGNS.map((d,i)=>`<div class="dc${d.id===activeD?' on':''}" data-id="${esc(d.id)}" role="button" tabindex="0" title="${esc(dLabel(d))}"><img src="${esc(d.thumb||'')}" alt=""><span class="cap">${i+1}. ${esc(dLabel(d))}</span><input class="ck" type="checkbox" ${d.sel?'checked':''} aria-label="Select design ${i+1}"><button class="rm" type="button" aria-label="Remove design ${i+1}">×</button>${d.id===activeD?'<b class="badge">Editing</b>':''}</div>`).join('');
+  const n=DESIGNS.filter(d=>d.sel).length;
+  $('dCount').textContent=DESIGNS.length?`· ${DESIGNS.length} saved, ${n} selected`:'';
+  $('dExport').textContent=n>1?`Export ${n} selected (ZIP)`:n===1?'Export 1 selected (PNG)':'Export selected';
+  $('dExport').disabled=!n;$('dTools').style.display=DESIGNS.length?'':'none';
+  $('dAll').textContent=DESIGNS.length&&DESIGNS.every(d=>d.sel)?'Select none':'Select all';
+  const a=DESIGNS.findIndex(d=>d.id===activeD);
+  $('dEditing').innerHTML=a>=0?`Editing design ${a+1}. Changes save to it. <button class="ghost" id="dStop" type="button" style="margin-left:6px">Stop editing</button>`:'';
+}
+async function addDesigns(list){
+  for(const s of list){const d={...s,id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sel:true};d.thumb=await thumbOf(d);DESIGNS.push(d);}
+  saveD();renderDesigns();msg(`${list.length} design${list.length>1?'s':''} added.`);
+}
+$('dAdd').addEventListener('click',()=>{if(ready)addDesigns([snap()]);});
+$('dColors').addEventListener('click',()=>{if(ready)addDesigns(COLORS.map(c=>snap({color:c.id})));});
+$('dLayouts').addEventListener('click',()=>{if(ready)addDesigns(LAYOUTS.map(l=>snap({layout:l.id})));});
+$('designs').addEventListener('click',async e=>{
+  const card=e.target.closest('.dc');if(!card)return;const d=DESIGNS.find(x=>x.id===card.dataset.id);if(!d)return;
+  if(e.target.classList.contains('ck')){d.sel=e.target.checked;saveD();renderDesigns();return;}
+  if(e.target.classList.contains('rm')){DESIGNS=DESIGNS.filter(x=>x!==d);if(activeD===d.id)activeD=null;saveD();renderDesigns();return;}
+  openDesign(d);});
+$('designs').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('dc')){e.preventDefault();const d=DESIGNS.find(x=>x.id===e.target.dataset.id);if(d)openDesign(d);}});
+$('designsGrp').addEventListener('click',e=>{if(e.target.id==='dStop'){activeD=null;renderDesigns();}});
+async function openDesign(d){
+  activeD=null;SNAPK.forEach(k=>{if(d[k]!==undefined)st[k]=d[k];});Object.assign(st.place,d.place||{});Object.assign(st.flip,d.flip||{});
+  $('eyebrow').value=st.eyebrow||'';$('title').value=st.title||'';$('post').value=st.post||'';$('extra').checked=st.extra!==false;
+  syncType();syncLayouts();syncColor();syncPlace();
+  await pickIllus(st.illus);activeD=d.id;renderDesigns();
+  $('cv').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+let dTimer=0;
+function syncActive(){if(!activeD)return;clearTimeout(dTimer);dTimer=setTimeout(async()=>{const i=DESIGNS.findIndex(d=>d.id===activeD);if(i<0){activeD=null;return;}
+  const d={...DESIGNS[i],...snap()};d.thumb=await thumbOf(d);DESIGNS[i]=d;saveD();renderDesigns();},500);}
+$('dAll').addEventListener('click',()=>{const all=DESIGNS.every(d=>d.sel);DESIGNS.forEach(d=>d.sel=!all);saveD();renderDesigns();});
+$('dDel').addEventListener('click',()=>{const n=DESIGNS.filter(d=>d.sel).length;if(!n)return;DESIGNS=DESIGNS.filter(d=>!d.sel);if(!DESIGNS.some(d=>d.id===activeD))activeD=null;saveD();renderDesigns();msg(`${n} design${n>1?'s':''} removed.`);});
+
+// store-only ZIP (no compression: PNGs are already compressed)
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};
+function zip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  for(const [name,d] of files){const nm=enc.encode(name),c=crc32(d);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,c,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);
+    parts.push(h.buffer,nm,d);
+    const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x0800,true);e.setUint32(16,c,true);e.setUint32(20,d.length,true);e.setUint32(24,d.length,true);e.setUint16(28,nm.length,true);e.setUint32(42,off,true);
+    cen.push(e.buffer,nm);off+=30+nm.length+d.length;}
+  let cs=0;cen.forEach(x=>cs+=x.byteLength);const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cs,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cen,end.buffer],{type:'application/zip'});}
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+async function saveFile(fn,blob,isImg){
+  if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return 'saved';}
+  if(dlApi===undefined){try{dlApi=await window.claude.use('downloads')}catch(e){dlApi=null}}
+  if(dlApi){try{await dlApi.save({filename:fn,data:blob});return 'saved';}catch(e){if(e&&e.code==='declined')return 'declined';}}
+  if(isImg){showSave(blob);return 'shown';}
+  return 'failed';
+}
+$('dExport').addEventListener('click',async()=>{
+  const sel=DESIGNS.filter(d=>d.sel);if(!sel.length||!ready)return;
+  const btn=$('dExport');btn.disabled=true;const files=[];const used=new Set();
+  try{
+    for(let i=0;i<sel.length;i++){const d=sel[i];btn.textContent=`Rendering ${i+1} of ${sel.length}…`;
+      const cnv=await renderDesign(d,1);const blob=await new Promise(r=>cnv.toBlob(r,'image/png'));
+      let fn=`${String(DESIGNS.indexOf(d)+1).padStart(2,'0')}-${slug(d.post)||d.illus}-${d.layout.toLowerCase()}-${d.color==='custom'?d.customHex.slice(1).toLowerCase():d.color}.png`;
+      while(used.has(fn))fn=fn.replace(/\.png$/,'-b.png');used.add(fn);
+      files.push([fn,new Uint8Array(await blob.arrayBuffer()),blob]);}
+    const r=files.length===1?await saveFile('blog-cover-'+files[0][0],files[0][2],true):await saveFile(`blog-covers-${today()}.zip`,zip(files.map(f=>[f[0],f[1]])),false);
+    if(r==='saved'||r==='shown'){
+      sel.forEach(d=>LOG.unshift({t:Date.now(),illus:d.illus,color:d.color,hex:d.color==='custom'?d.customHex:'',layout:d.layout,extra:d.extra!==false?(LAYOUTS.find(l=>l.id===d.layout)||{}).extra:'',post:d.post||'',type:d.type}));
+      saveLog();renderLog();renderIlls();syncColor();msg(files.length===1?'Exported 1 cover.':`Exported ${files.length} covers as a ZIP.`);
+    }else msg(r==='declined'?'Export cancelled.':'Could not save here. Try opening the page in a browser tab.');
+  }catch(e){msg('Export failed: '+e.message);}
+  finally{btn.disabled=false;renderDesigns();}
+});
+
 /* ================= Boot ================= */
 $('eyebrow').value=st.eyebrow;$('title').value=st.title;$('post').value=st.post;$('extra').checked=st.extra!==false;
-syncType();syncLayouts();syncColor();renderIlls();syncPlace();renderLog();checkWarn();
+syncType();syncLayouts();syncColor();renderIlls();syncPlace();renderLog();checkWarn();renderDesigns();
 (async()=>{
   try{
     await Promise.all(Object.entries(base).map(async([k,src])=>{IMG[k]=await load(src);}));
