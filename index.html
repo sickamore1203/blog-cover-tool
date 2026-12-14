@@ -181,7 +181,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <details>
         <summary>Recent covers</summary>
         <ul class="log" id="log"></ul>
-        <p class="hint" style="margin-top:8px">Saved in this browser. Guide: wait five posts before reusing an illustration, don’t repeat the paper colour or extra back to back, and don’t make covers for customer stories, product announcements, or posts about MDR, Threat Hunting, Data Lake or Managed SIEM.</p>
+        <p class="hint" style="margin-top:8px">Saved in this browser. Tips: wait five posts before reusing an illustration, avoid the same paper colour or extra twice in a row, and skip covers for customer stories, product announcements, and posts about MDR, Threat Hunting, Data Lake or Managed SIEM.</p>
       </details>
     </div>
   </aside>
@@ -212,7 +212,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
           <button class="btn pri" id="dExport" type="button">Export all</button>
         </div>
         <div class="strip" id="designs"></div>
-        <p class="empty" id="dEmpty">When the client likes a design, save it here. Keep making others, then export them all at once.</p>
+        <p class="empty" id="dEmpty">Happy with a design? Save it and it appears here. Keep making more, then export them all at once when you’re done.</p>
       </section>
     </div>
   </main>
@@ -573,7 +573,7 @@ $('extra').addEventListener('change',()=>{st.extra=$('extra').checked;commit();}
 /* ================= Guide checks + log ================= */
 function checkWarn(){
   const w=[];const r=recentIdx(st.illus);
-  if(r>=0)w.push(`This illustration was used ${r===0?'on the last cover':r+1+' covers ago'}. The guide asks for at least five posts in between.`);
+  if(r>=0)w.push(`This illustration was used ${r===0?'on the last cover':r+1+' covers ago'}. Try to leave at least five posts in between.`);
   if(LOG[0]&&st.color!=='custom'&&LOG[0].color===st.color)w.push('Same paper colour as the last cover.');
   const ex=st.extra?layoutOf().extra:'';if(LOG[0]&&ex&&LOG[0].extra===ex)w.push('Same extra as the last cover.');
   $('warn').textContent=w.join(' ');
