@@ -35,15 +35,12 @@ button,input,select{font:inherit;color:inherit}
 .lay img{width:100%;aspect-ratio:12/7;object-fit:cover;border-radius:6px;display:block}
 .lay span{font-size:11.5px;line-height:1.2;color:var(--mute)}
 .lay[aria-pressed=true]{border-color:var(--ink)}
-.swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .sw{position:relative;border:2px solid var(--line);border-radius:12px;background:none;padding:5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:44px}
 .sw i{display:block;width:100%;aspect-ratio:1.3;border-radius:7px}
 .sw span{font-size:11.5px;line-height:1.2;white-space:nowrap}
 .sw[aria-pressed=true]{border-color:var(--ink)}
-.sw.custom i{background:conic-gradient(#ff3263,#ffb81c,#7c9184,#00afaa,#5a6cff,#ff99b1,#ff3263)}
 .sw .flag,.il .flag{position:absolute;top:-7px;right:-7px;background:var(--warn);color:var(--panel);font-size:10px;font-weight:700;border-radius:999px;padding:1px 6px}
-.custom-row{display:none;gap:8px;align-items:center}.custom-row.on{display:flex}
-.custom-row input[type=color]{width:48px;height:44px;border:1.5px solid var(--line);border-radius:10px;padding:3px;background:var(--bg);cursor:pointer;flex:none}
 .illtabs{display:flex;gap:6px}
 .ills{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto;padding:2px 4px 2px 2px}
 .il{position:relative;display:flex;gap:12px;align-items:center;border:2px solid var(--line);border-radius:12px;background:none;padding:6px 10px 6px 6px;cursor:pointer;text-align:left;width:100%}
@@ -159,10 +156,6 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div class="grp">
       <span class="lbl">4 · Paper colour</span>
       <div class="swatches" id="swatches"></div>
-      <div class="custom-row" id="customRow">
-        <input type="color" id="cPick" aria-label="Pick a custom colour">
-        <input type="text" id="cHex" maxlength="7" autocomplete="off" spellcheck="false" aria-label="Custom colour hex code">
-      </div>
     </div>
 
     <div class="grp">
@@ -347,11 +340,12 @@ const FONT={eyebrow:"'Onest',sans-serif",code:"'Overpass Mono',monospace",title:
 
 /* ================= State ================= */
 const KEY='blog-cover-v1', LOGKEY='blog-cover-log-v1';
-const DEF={type:'explainer',layout:'L1',color:'mustard',customHex:'#5A6CFF',illus:'windup-flower',eyebrow:'Insights',eyebrowEdited:false,title:'NemesIIS',post:'',extra:true,place:{},flip:{},tab:'sug'};
+const DEF={type:'explainer',layout:'L1',color:'mustard',illus:'windup-flower',eyebrow:'Insights',eyebrowEdited:false,title:'NemesIIS',post:'',extra:true,place:{},flip:{},tab:'sug'};
 let st=structuredClone(DEF);
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s==='object')st={...st,...s};}catch(e){}
 for(const k of ['place','flip'])if(!st[k]||typeof st[k]!=='object')st[k]={};
 if(st.layout==='ADV')st.layout='L1';
+if(!COLORS.some(c=>c.id===st.color))st.color=DEF.color;
 let LOG=[];try{LOG=JSON.parse(localStorage.getItem(LOGKEY)||'[]');if(!Array.isArray(LOG))LOG=[];}catch(e){LOG=[];}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const saveLog=()=>{try{localStorage.setItem(LOGKEY,JSON.stringify(LOG.slice(0,50)))}catch(e){}};
@@ -376,7 +370,7 @@ const ls=(ctx,px)=>{if('letterSpacing' in ctx)ctx.letterSpacing=px+'px';};
 function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);}
 function cssBaseline(ctx,top,lh,sample){const m=ctx.measureText(sample);const a=m.fontBoundingBoxAscent??m.actualBoundingBoxAscent,d=m.fontBoundingBoxDescent??m.actualBoundingBoxDescent;return top+(lh-(a+d))/2+a;}
 const layoutOf=()=>LAYOUTS.find(l=>l.id===st.layout)||LAYOUTS[0];
-const paperHex=()=>st.color==='custom'?(/^#[0-9a-f]{6}$/i.test(st.customHex)?st.customHex:DEF.customHex):(COLORS.find(c=>c.id===st.color)||COLORS[0]).hex;
+const paperHex=()=>(COLORS.find(c=>c.id===st.color)||COLORS[0]).hex;
 const pkey=()=>st.layout+':'+st.illus;
 const placeOf=k=>{const p=st.place[k];return{dx:+(p&&p.dx)||0,dy:+(p&&p.dy)||0,s:+(p&&p.s)||1};};
 function illusBox(L){const ly=L.layers.find(x=>x.t==='illus');const p=placeOf(pkey());const u=UPLOADS.find(u=>u.id===st.illus);
@@ -496,11 +490,9 @@ function syncLayouts(){document.querySelectorAll('.lay').forEach(b=>b.setAttribu
 $('layouts').addEventListener('click',e=>{const b=e.target.closest('.lay');if(!b)return;setLayout(b.dataset.id);commit();});
 
 // colours
-$('swatches').innerHTML=COLORS.map(c=>`<button type="button" class="sw" data-id="${c.id}"><i style="background:${c.hex}"></i><span>${esc(c.label)}</span></button>`).join('')+`<button type="button" class="sw custom" data-id="custom"><i></i><span>Custom</span></button>`;
-const syncColor=()=>{document.querySelectorAll('.sw').forEach(x=>{x.setAttribute('aria-pressed',x.dataset.id===st.color);x.querySelector('.flag')?.remove();if(LOG[0]&&LOG[0].color===x.dataset.id&&x.dataset.id!=='custom')x.insertAdjacentHTML('beforeend','<b class="flag" title="Used on the last cover">last</b>');});$('customRow').classList.toggle('on',st.color==='custom');$('cPick').value=st.customHex.toLowerCase();$('cHex').value=st.customHex.toUpperCase();};
+$('swatches').innerHTML=COLORS.map(c=>`<button type="button" class="sw" data-id="${c.id}"><i style="background:${c.hex}"></i><span>${esc(c.label)}</span></button>`).join('');
+const syncColor=()=>{document.querySelectorAll('.sw').forEach(x=>{x.setAttribute('aria-pressed',x.dataset.id===st.color);x.querySelector('.flag')?.remove();if(LOG[0]&&LOG[0].color===x.dataset.id)x.insertAdjacentHTML('beforeend','<b class="flag" title="Used on the last cover">last</b>');});};
 $('swatches').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;st.color=b.dataset.id;syncColor();commit();});
-$('cPick').addEventListener('input',()=>{st.customHex=$('cPick').value.toUpperCase();$('cHex').value=st.customHex;commit();});
-$('cHex').addEventListener('input',()=>{let v=$('cHex').value.trim();if(v&&v[0]!=='#')v='#'+v;if(/^#[0-9a-f]{6}$/i.test(v)){st.customHex=v.toUpperCase();$('cPick').value=v.toLowerCase();commit();}});
 
 // illustrations
 function recentIdx(id){const i=LOG.findIndex(l=>l.illus===id);return i>=0&&i<5?i:-1;}
@@ -574,7 +566,7 @@ $('extra').addEventListener('change',()=>{st.extra=$('extra').checked;commit();}
 function checkWarn(){
   const w=[];const r=recentIdx(st.illus);
   if(r>=0)w.push(`This illustration was used ${r===0?'on the last cover':r+1+' covers ago'}. Try to leave at least five posts in between.`);
-  if(LOG[0]&&st.color!=='custom'&&LOG[0].color===st.color)w.push('Same paper colour as the last cover.');
+  if(LOG[0]&&LOG[0].color===st.color)w.push('Same paper colour as the last cover.');
   const ex=st.extra?layoutOf().extra:'';if(LOG[0]&&ex&&LOG[0].extra===ex)w.push('Same extra as the last cover.');
   $('warn').textContent=w.join(' ');
 }
@@ -597,8 +589,9 @@ async function saveFile(fn,blob,isImg){
   return 'failed';
 }
 const DKEY='blog-cover-designs-v1';
-const SNAPK=['type','layout','color','customHex','illus','eyebrow','eyebrowEdited','title','post','extra'];
+const SNAPK=['type','layout','color','illus','eyebrow','eyebrowEdited','title','post','extra'];
 let DESIGNS=[];try{DESIGNS=JSON.parse(localStorage.getItem(DKEY)||'[]');if(!Array.isArray(DESIGNS))DESIGNS=[];}catch(e){DESIGNS=[];}
+DESIGNS.forEach(d=>{if(!COLORS.some(c=>c.id===d.color))d.color=COLORS[0].id;});
 let activeD=null;
 const saveD=()=>{try{localStorage.setItem(DKEY,JSON.stringify(DESIGNS.slice(0,80)))}catch(e){msg('Browser storage is full: export and clear some designs.');}};
 function snap(over={}){const o={};SNAPK.forEach(k=>o[k]=st[k]);Object.assign(o,over);const k=o.layout+':'+o.illus;
@@ -608,11 +601,11 @@ async function renderDesign(s,S){const im=await illusImg(s.illus);if(!TRIM[s.ill
   const saved=st;st={...saved,...s,place:{...saved.place,...s.place},flip:{...saved.flip,...s.flip}};
   const c=mk(Math.round(W*S),Math.round(H*S));try{render(c,S,im);}finally{st=saved;tmp=null;}return c;}
 async function thumbOf(s){return (await renderDesign(s,0.2)).toDataURL('image/jpeg',.72);}
-const colorName=d=>d.color==='custom'?d.customHex:(COLORS.find(c=>c.id===d.color)||{}).label||d.color;
+const colorName=d=>(COLORS.find(c=>c.id===d.color)||COLORS[0]).label;
 const dLabel=d=>{const it=ILLUS.find(i=>i.id===d.illus),L=LAYOUTS.find(l=>l.id===d.layout);
   return [d.post,L&&L.label,colorName(d),it?it.label:'Upload',d.type==='advisory'&&d.title?d.title.replace(/\n/g,' '):''].filter(Boolean).join(' · ');};
-const fileOf=(d,n)=>`${String(n).padStart(2,'0')}-${slug(d.post)||d.illus}-${d.layout.toLowerCase()}-${d.color==='custom'?d.customHex.slice(1).toLowerCase():slug(d.color)}.png`;
-function logDesign(d){LOG.unshift({t:Date.now(),illus:d.illus,color:d.color,hex:d.color==='custom'?d.customHex:'',layout:d.layout,extra:d.extra!==false?(LAYOUTS.find(l=>l.id===d.layout)||{}).extra:'',post:d.post||'',type:d.type});}
+const fileOf=(d,n)=>`${String(n).padStart(2,'0')}-${slug(d.post)||d.illus}-${d.layout.toLowerCase()}-${slug(d.color)}.png`;
+function logDesign(d){LOG.unshift({t:Date.now(),illus:d.illus,color:d.color,layout:d.layout,extra:d.extra!==false?(LAYOUTS.find(l=>l.id===d.layout)||{}).extra:'',post:d.post||'',type:d.type});}
 function afterLog(){saveLog();renderLog();renderIlls();syncColor();}
 
 function syncBar(){
